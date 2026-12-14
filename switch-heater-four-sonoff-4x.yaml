@@ -2,7 +2,7 @@
 substitutions:
   hostname: "switch-heater-four-sonoff-4x"
   password_ota: ""
-  installation_area: "дом -"
+  installation_area: "house"
 
   
 packages:  
