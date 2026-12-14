@@ -5,9 +5,6 @@ substitutions:
   
   
 esphome:
-  name: $hostname
-  friendly_name: $friendly_name
-  area: $installation_area
   on_boot:
     priority: 600
     then:
@@ -20,10 +17,10 @@ esphome:
       - script.execute: script_start_relay_on    
       - text_sensor.template.publish:
           id: point_bssid
-          state: "Нет данных"   
+          state: "No data"    
       - text_sensor.template.publish:
           id: bssid_point
-          state: "Нет данных"           
+          state: "No data"            
 
 
 uart:
@@ -52,13 +49,13 @@ switch:
     name: "ON-OFF"
     id: relay
     pin: GPIO12
-    icon: "mdi:toggle-switch-outline"
+    icon: mdi:toggle-switch-outline
     restore_mode: ALWAYS_OFF    
     on_turn_on:
       then:
         - if:
             condition:
-              binary_sensor.is_off: flag_script_start_relay_on  
+              - binary_sensor.is_off: flag_script_start_relay_on  
             then: 
               - script.execute:
                   id: script_timer_off
@@ -72,23 +69,23 @@ switch:
                     - script.execute:
                         id: service_ha
                         title_data: $friendly_name
-                        message_data: |  
-                          🏙 Зона: $installation_area
-                          🟢 Статус: Включен                
+                        message_data: |-
+                          🏙 Area: $installation_area
+                          🟢 Status: ON                  
                   else:    
                     - script.execute: script_alarm_current_max                  
     on_turn_off:
       then:
         - if:
             condition:
-              binary_sensor.is_on: flag_script_start_relay_on
+              - binary_sensor.is_on: flag_script_start_relay_on
             then:             
               - script.execute:
                   id: service_ha
                   title_data: $friendly_name 
                   message_data: |  
-                    🏙 Зона: $installation_area
-                    🔴 Статус: Выключен 
+                    🏙 Area: $installation_area
+                    🔴 Status: OFF   
               - script.execute: script_power   
         
         
@@ -102,7 +99,7 @@ sensor:
       state_class: measurement
       accuracy_decimals: 2
       filters:
-        - throttle_average: ${update_interval}   
+        - throttle_average: ${update_interval}      
       on_value:   
         then:
           - if:  
@@ -110,7 +107,7 @@ sensor:
                 - switch.is_on: relay          
               then:         
                 # =========================================================================
-                #  КОНТРОЛЬ ПРЕВЫШЕНИЯ ТОКА (ЗАЩИТА ОСТАЕТСЯ И РАБОТАЕТ ВСЕГДА!)
+                #  OVERCURRENT MONITORING (PROTECTION REMAINS ACTIVE AND FUNCTIONAL AT ALL TIMES!)
                 # =========================================================================
                 - if:
                     condition:               
@@ -122,7 +119,7 @@ sensor:
                                 - script.is_running: script_delay_current_max 
                             - binary_sensor.is_off: flag_current_max
                           then:  
-                            # Запускаем таймер проверки. Если ток высокий 3 секунды — рубим реле.
+                            # Start the monitoring timer. If the current remains high for 3 seconds, trip the relay.
                             - script.execute: script_delay_current_max
                     else: 
                       - if:
@@ -138,30 +135,48 @@ sensor:
       state_class: measurement 
       accuracy_decimals: 2
       filters:
-        - throttle_average: ${update_interval}             
+        - throttle_average: ${update_interval}   
+        - round: 2 # Rounds the value to 2 decimal places before sending it to HA      
     power:
       name: "Power"
       id: power
       device_class: power
       unit_of_measurement: W
       state_class: measurement 
-      accuracy_decimals: 2 
+      accuracy_decimals: 2  
       filters:
         - throttle_average: ${update_interval}   
+        - round: 2 # Rounds the value to 2 decimal places before sending it to HA      
     energy:
       name: "Energy"
       id: energy
       device_class: energy
       state_class: total_increasing
       unit_of_measurement: Wh 
-      accuracy_decimals: 2      
+      accuracy_decimals: 2  
       filters:
-        - throttle_average: ${update_interval}     
+        - throttle: ${update_interval}
+        - round: 2 # Rounds the value to 2 decimal places before sending it to HA
+        - lambda: |-
+            static float last_energy = 0.0f;
+            if (std::isnan(x)) return {};
+            if (x == 0.0f) {
+              last_energy = 0.0f;
+              return 0.0f;
+            }
+            if (x < last_energy) {
+              return {};
+            }
+            last_energy = x;
+            return x;
     apparent_power:
       name: "Apparent power"
       device_class: apparent_power
       unit_of_measurement: VA  
       state_class: measurement
-      accuracy_decimals: 2  
+      accuracy_decimals: 2      
       filters:
-        - throttle_average: ${update_interval}         
+        - throttle_average: ${update_interval}   
+        - round: 2 # Rounds the value to 2 decimal places before sending it to HA   
+        
+        
