@@ -1,5 +1,5 @@
 substitutions:
-  friendly_name: "📊 Switch IRH"
+  friendly_name: "📊 Switch FRH"
   # The most important parameter! By default, a light entity for HA is created:
   internal_light_mode: false 
   restore_from_flash: false   
