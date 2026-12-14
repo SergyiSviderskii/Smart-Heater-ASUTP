@@ -15,5 +15,4 @@ substitutions:
  
 packages:  
   - !include ../../../../common/general/wifi_wpa2.yaml 
-  - !include ../../../../common/esp8266/board.yaml     
-  - !include ../../../../common/esp8266/sensor_vcc_esp.yaml  
+  - !include ../../../../common/esp8266/board.yaml
