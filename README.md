@@ -136,3 +136,79 @@ Communication between the **Thermostat** and the **4CH Commutator** is handled d
 ---
 💡 **Note:** You can find the complete interactive wiring diagram in the root folder as `wiring diagrams.html`. Simply download and open it in any web browser to view the full schematic.
 
+### Alternative: Remote Installation via GitHub Packages (No Manual File Copying)
+
+Instead of manually copying folders to `/config/esphome/`, you can pull the configuration and custom component directly from this GitHub repository. 
+
+Create a new device in ESPHome, make sure all required keys from `secrets.yaml` are added to your local `/config/esphome/secrets.yaml`, and paste the following configuration:
+
+```yaml
+# HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 1
+substitutions:
+  hostname: "thermostat-electric-heating"
+  installation_area: "dom"
+  reload_config: "climate.dom_termostat" # Replace with your actual climate entity_id
+  esphome_service: "switch_..."          # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
+                                         # switch_heater_four_tuya_wr3_4x )
+
+packages:
+  thermostat_base:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/thermostats/general.yaml
+      - device/common/function/thermostats/hy02b05_version_1.yaml
+    refresh: 1d                                                                # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+```yaml
+# SWITCH SONOFF DUAL R2 V1.4 
+substitutions:
+  hostname: "switch-heater-two"
+  password_ota: ""
+  installation_area: "house"
+
+packages:
+  switch_heater_two:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/common/function/switch_heater/two/sonoff_dual_r2_v1_4-2x.yaml 
+      - device/switch_heater/general.yaml
+    refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+```yaml
+# switch 4x sonoff esp8266
+substitutions:
+  hostname: "switch-heater-four-sonoff-4x"
+  password_ota: ""
+  installation_area: "house"
+
+packages:
+  switch_heater_four_sonoff_4x:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/common/function/switch_heater/four/sonoff_4x.yaml 
+      - device/common/function/switch_heater/four/general.yaml  
+      - device/switch_heater/general.yaml 
+    refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+```yaml
+# switch 4x tuya wr3
+substitutions:
+  hostname: "switch-heater-four-tuya-wr3-4x"
+  password_ota: ""
+  installation_area: "house"
+
+packages:
+  switch_heater_four_tuya_wr3_4x:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/common/function/switch_heater/four/tuya_wr3_4x.yaml 
+      - device/common/function/switch_heater/four/general.yaml  
+      - device/switch_heater/general.yaml 
+    refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+
+
