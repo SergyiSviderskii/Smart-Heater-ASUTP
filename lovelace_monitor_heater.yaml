@@ -1,0 +1,82 @@
+type: vertical-stack
+cards:
+  - type: tile
+    entity: sensor.house_monitor_heater_versiia_esphome
+    color: pink
+    vertical: true
+    tap_action:
+      action: none
+    icon_tap_action:
+      action: none
+    name: Monitor Heater
+    features_position: bottom
+  - type: horizontal-stack
+    cards:
+      - show_name: false
+        show_icon: true
+        type: button
+        tap_action:
+          action: none
+        entity: sensor.house_monitor_heater_ssid
+        show_state: true
+        icon_height: 20px
+      - show_name: false
+        show_icon: true
+        type: button
+        tap_action:
+          action: none
+        entity: sensor.house_monitor_heater_tochka_dostupa
+        show_state: true
+        icon_height: 20px
+      - show_name: false
+        show_icon: true
+        type: button
+        tap_action:
+          action: none
+        entity: sensor.house_monitor_heater_ip
+        show_state: true
+        icon_height: 20px
+  - type: vertical-stack
+    cards:
+      - type: horizontal-stack
+        cards:
+          - show_name: false
+            show_icon: true
+            type: button
+            tap_action:
+              action: none
+            entity: sensor.house_monitor_heater_vremia_raboty
+            show_state: true
+            icon_height: 20px
+            name: uptime
+          - show_name: false
+            show_icon: true
+            show_state: true
+            type: glance
+            entities:
+              - entity: sensor.house_monitor_heater_rssi
+          - show_name: false
+            show_icon: true
+            show_state: true
+            type: glance
+            entities:
+              - entity: sensor.house_monitor_heater_napriazhenie_esp
+  - show_name: false
+    show_icon: true
+    show_state: true
+    type: glance
+    entities:
+      - entity: sensor.house_monitor_heater_napriazhenie
+      - entity: sensor.house_monitor_heater_tok
+      - entity: sensor.house_monitor_heater_moshchnost
+  - show_name: false
+    show_icon: true
+    type: button
+    entity: switch.house_monitor_heater_vkl_vyk
+    show_state: true
+    icon_height: 25px
+    hold_action:
+      action: toggle
+    name: on/off
+    tap_action:
+      action: more-info
