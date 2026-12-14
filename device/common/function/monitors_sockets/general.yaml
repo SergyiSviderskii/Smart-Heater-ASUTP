@@ -67,8 +67,8 @@ script:
                 title_data: $friendly_name                       
                 message_data: |-
                        🚨 
-                       🏙 Зона: $installation_area
-                       ⚠️ Критическое превышение тока    
+                       🏙 Area: $installation_area
+                       ⚠️ Status: Critical overcurrent    
                 
   - id: script_alarm_current_max   
     then:
@@ -78,9 +78,9 @@ script:
           title_data: $friendly_name                       
           message_data: |-
                    🚨 
-                   🏙 Зона: $installation_area
-                   🛠️ Было превышение тока        
-                   🔄 Необходим сброс    
+                    🏙 Area: $installation_area  
+                   🛠️ Status: There was an overcurrent        
+                   🔄 A reset is required   
           
           
           
