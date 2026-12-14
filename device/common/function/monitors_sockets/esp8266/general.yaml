@@ -10,4 +10,3 @@ substitutions:
 packages:
   - !include ../../../../common/general/only_time.yaml  
   - !include ../../../../common/esp8266/board.yaml
-  - !include ../../../../common/function/monitors_sockets/general.yaml
