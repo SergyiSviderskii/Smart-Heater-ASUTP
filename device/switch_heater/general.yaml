@@ -124,7 +124,7 @@ script:
       - delay: 10000ms  
       
       - lambda: |-         
-          ESP_LOGE("main", "1000ms Мощность ПЛЭН: %s  Статус Устройства: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
+          ESP_LOGE("main", "1000ms POWER FRH: %s  Device Status: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());     
 
       - if:
           condition:
