@@ -21,13 +21,6 @@ The entirely stationary control grid consists of heavy-duty relay commutator mod
 - **Commutator (4CH Block):** Sonoff 4CH Pro R3 or Tuya WR3 boards with NT90TPNCE220CB (30/40A) relays in a COM-NO-NC cascade array for topology switching.
 - **Climate Controller:** Tuya v1 Thermostats linked directly via custom low-level `tuya_uart` ESPHome components.
 - **Monitoring & Safety Loops:** Sonoff Dual R2 / Pow2 units running independent current sensing loops for continuous logging.
-
-## 🚀 Home Assistant Automation & Network Optimization
-
-All routines feature gradual post-boot power ramp-up and strict entity availability tracking to maintain error-free system logs.
-- **Anti-Hang Protection:** Automation enforces a hard 30-minute maximum runtime limit for continuous heating.
-- **Network Optimization:** Unified static IP allocation. ESP8266 units utilize mDNS hostnames (`.local`), whereas BK7231N (LibreTiny) devices communicate exclusively through direct broker IP mapping to eliminate DNS resolution latency within the 4–5 second wake window.
-- **Windows Integration:** LAN workstation configuration adjustments (`AllowInsecureGuestAuth = 1`) prevent explorer freezes inside the industrial control subnet.
 ---
 
 ### Terminology (Project-Specific)
@@ -77,7 +70,6 @@ Switcher behavior depends on the phase when the link to the thermostat is lost.
 
 The project follows a clean, modular structure matching your deployment files:
 
-*   `./automationss_ha/` — Home Assistant core automation scripts (Global startup dispatcher, presence zone control, veranda logic).
 *   `./components/my_components/tuya_uart/` — Custom low-level ESPHome external components tailored specifically for **Tuya Thermostats v1** over the UART bus.
 *   `./device/` / Root — ESPHome `.yaml` configuration files for various hardware node types:
     *   `thermostat-electric-heating.yaml` — Primary climate management module interfacing with Tuya v1 thermostats.
@@ -85,8 +77,8 @@ The project follows a clean, modular structure matching your deployment files:
     *   `switch-heater-four-tuya-wr3-4x.yaml` — 4-channel power switching block configured for Tuya WR3 chips.
     *   `switch-heater-two.yaml` — 2-channel power switching block configured for Sonoff Dual R2.
     *   `monitor-heater.yaml` — Integration module for continuous power monitoring (Sonoff Pow lines).
-*   `./` Root (UI Dashboards) — Pre-configured front-end interface cards (`Lovelace UI`) for managing climate and manual relay overrules (`lovelace_thermostat.yaml`, `lovelace_switch.yaml`).
-*   `./` Root (Schematics) — Complete electrical engineering blueprints of the automation control board (`wiring_diagrams.drawio` and `wiring_diagrams.html` for interactive browser viewing).
+*   `./` Root (UI Dashboards) — Pre-configured front-end interface cards (`Lovelace UI`) for managing climate and manual relay overrules (`lovelace_thermostat.yaml`, `lovelace_switch.yaml`,'lovelace_monitor_heater.yaml').
+*   `./` Root (Schematics) — Complete electrical engineering blueprints of the automation control board (`wiring-diagrams.drawio` and `wiring-diagrams.html` for interactive browser viewing).
 
 ---
 
@@ -134,8 +126,6 @@ Communication between the **Thermostat** and the **4CH Commutator** is handled d
 *   **System Environment (Windows Network Bridge):** To ensure reliable access to network shares and ASUTP logs from engineering workstations running Windows, a baseline fix is applied: unauthenticated guest access is enabled via registry (`LanmanWorkstation\AllowInsecureGuestAuth = 1`) combined with an automatic File Explorer cache flush to eliminate network folder freezing within the local automation subnet.
 
 ---
-💡 **Note:** You can find the complete interactive wiring diagram in the root folder as `wiring_diagrams.html`. Simply download and open it in any web browser to view the full schematic.
-
 ### Alternative: Remote Installation via GitHub Packages (No Manual File Copying)
 
 Instead of manually copying folders to `/config/esphome/`, you can pull the configuration and custom component directly from this GitHub repository. 
@@ -230,7 +220,7 @@ packages:
       - device/monitors_sockets/general.yaml 
     refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
-
+💡 **Note:** You can find the complete interactive wiring diagram in the root folder as `wiring-diagrams.html`. Simply download and open it in any web browser to view the full schematic.
 ### 📐 Interactive Wiring Diagrams
 * 🌐 **[Open Interactive Wiring Diagram in Browser (HTML Preview)](https://htmlpreview.github.io/?https://github.com/SergyiSviderskii/Smart-Heater-ASUTP/blob/main/wiring-diagrams.html)**
 * ✏️ **[Open Editable Schematic in diagrams.net (.drawio)](https://viewer.diagrams.net/?tags=%7B%7D&highlight=0000ff&edit=_blank&layers=1&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FSergyiSviderskii%2FSmart-Heater-ASUTP%2Fmain%2Fwiring-diagrams.drawio)**
