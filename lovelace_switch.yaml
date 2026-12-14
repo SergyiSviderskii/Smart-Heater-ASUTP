@@ -1,10 +1,12 @@
+# house__switch_frh - replace with the actual name in home assistant
+
 type: vertical-stack
 cards:
   - type: tile
-    entity: sensor.dom_kommutator_plen_esphome_version
+    entity: sensor.house_switch_frh_versiia_esphome
     vertical: true
     color: accent
-    name: Коммутатор мощности отопления
+    name: Heating power switch
     features_position: bottom
   - type: horizontal-stack
     cards:
@@ -13,7 +15,7 @@ cards:
         type: button
         tap_action:
           action: none
-        entity: sensor.dom_kommutator_plen_ssid
+        entity: sensor.house_switch_frh_ssid
         show_state: true
         icon_height: 20px
       - show_name: false
@@ -21,7 +23,7 @@ cards:
         type: button
         tap_action:
           action: none
-        entity: sensor.dom_kommutator_plen_access_point
+        entity: sensor.house_switch_frh_tochka_dostupa
         show_state: true
         icon_height: 20px
       - show_name: false
@@ -29,7 +31,7 @@ cards:
         type: button
         tap_action:
           action: none
-        entity: sensor.dom_kommutator_plen_ip
+        entity: sensor.house_switch_frh_ip
         show_state: true
         icon_height: 20px
   - type: horizontal-stack
@@ -39,7 +41,7 @@ cards:
         type: button
         tap_action:
           action: none
-        entity: sensor.dom_kommutator_plen_time_work
+        entity: sensor.house_switch_frh_vremia_raboty
         show_state: true
         icon_height: 20px
         name: uptime
@@ -48,7 +50,7 @@ cards:
         show_state: true
         type: glance
         entities:
-          - entity: sensor.dom_kommutator_plen_rssi
+          - entity: sensor.house_switch_frh_rssi
         state_color: true
   - type: horizontal-stack
     cards:
@@ -57,7 +59,7 @@ cards:
         type: button
         tap_action:
           action: none
-        entity: sensor.dom_kommutator_plen_power_frh
+        entity: sensor.house_switch_frh_moshchnost_plen
         show_state: true
         icon_height: 20px
         name: uptime
@@ -66,5 +68,5 @@ cards:
         show_state: true
         type: glance
         entities:
-          - entity: sensor.dom_kommutator_plen_status
+          - entity: sensor.house_switch_frh_rezhim_obogreva
         state_color: true
