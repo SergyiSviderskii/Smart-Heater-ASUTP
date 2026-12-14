@@ -86,7 +86,7 @@ The project follows a clean, modular structure matching your deployment files:
     *   `switch-heater-two.yaml` — 2-channel power switching block configured for Sonoff Dual R2.
     *   `monitor-heater.yaml` — Integration module for continuous power monitoring (Sonoff Pow lines).
 *   `./` Root (UI Dashboards) — Pre-configured front-end interface cards (`Lovelace UI`) for managing climate and manual relay overrules (`lovelace_thermostat.yaml`, `lovelace_switch.yaml`).
-*   `./` Root (Schematics) — Complete electrical engineering blueprints of the automation control board (`wiring diagrams.drawio` and `wiring diagrams.html` for interactive browser viewing).
+*   `./` Root (Schematics) — Complete electrical engineering blueprints of the automation control board (`wiring_diagrams.drawio` and `wiring_diagrams.html` for interactive browser viewing).
 
 ---
 
@@ -134,7 +134,7 @@ Communication between the **Thermostat** and the **4CH Commutator** is handled d
 *   **System Environment (Windows Network Bridge):** To ensure reliable access to network shares and ASUTP logs from engineering workstations running Windows, a baseline fix is applied: unauthenticated guest access is enabled via registry (`LanmanWorkstation\AllowInsecureGuestAuth = 1`) combined with an automatic File Explorer cache flush to eliminate network folder freezing within the local automation subnet.
 
 ---
-💡 **Note:** You can find the complete interactive wiring diagram in the root folder as `wiring diagrams.html`. Simply download and open it in any web browser to view the full schematic.
+💡 **Note:** You can find the complete interactive wiring diagram in the root folder as `wiring_diagrams.html`. Simply download and open it in any web browser to view the full schematic.
 
 ### Alternative: Remote Installation via GitHub Packages (No Manual File Copying)
 
@@ -231,7 +231,10 @@ packages:
     refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 
-📐 **[Open Interactive Wiring Diagram in Browser (diagrams.net)](https://diagrams.net)**
+### 📐 Interactive Wiring Diagrams
+* 🌐 **[Open Interactive Wiring Diagram in Browser (HTML Preview)](https://github.io)**
+* ✏️ **[Open Editable Schematic in diagrams.net (.drawio)](https://diagrams.net)**
+
 
 
 
