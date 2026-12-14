@@ -1,6 +1,6 @@
 substitutions:
-  friendly_name: "📊 ⚡Коммутатор ПЛЭН"
-  # Важнейший параметр! По умолчанию сущность света для HA создается:
+  friendly_name: "📊 Switch IRH"
+  # The most important parameter! By default, a light entity for HA is created:
   internal_light_mode: false 
   restore_from_flash: false   
   logger_baud_rate: 115200  
@@ -61,7 +61,7 @@ api:
     
     
 globals:
-  # Создаем глобальный флаг-замок
+  # Create a global lock flag
   - id: boot_switching_finished
     type: bool
     restore_value: no
