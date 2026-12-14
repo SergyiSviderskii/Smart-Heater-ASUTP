@@ -1,7 +1,7 @@
 substitutions:
   hostname: "monitor-heater"
   password_ota: ""
-  installation_area: "дом "
+  installation_area: "house"
   current_max: "8"
   timer_start: "30000ms"
   
