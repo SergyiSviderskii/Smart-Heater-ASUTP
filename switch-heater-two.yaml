@@ -2,7 +2,7 @@
 substitutions:
   hostname: "switch-heater-two"
   password_ota: ""
-  installation_area: "дом -"
+  installation_area: "house"
 
 
 packages:  
