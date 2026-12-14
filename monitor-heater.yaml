@@ -1,8 +1,9 @@
+# swith sonoff pow r2
 substitutions:
   hostname: "monitor-heater"
   password_ota: ""
   installation_area: "house"
-  current_max: "8"
+  current_max: "8"       # strictly controlled monitor current
   timer_start: "30000ms" # This is a time setting used when multiple devices are involved, to ensure they do not all turn on at the same time.
   
 
