@@ -210,5 +210,25 @@ packages:
       - device/switch_heater/general.yaml 
     refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
+```yaml
+# swith sonoff pow r2
+substitutions:
+  hostname: "monitor-heater"
+  password_ota: ""
+  installation_area: "house"                                     
+  current_max: "8"                                                              # strictly controlled monitor current
+  timer_start: "30000ms"                                                        # This is a time setting used when multiple devices are involved, to ensure they do not all turn on at the same time.
+
+packages:
+  monitor_heater:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/common/function/monitors_sockets/esp8266/general.yaml 
+      - device/common/function/monitors_sockets/esp8266/general.yaml  
+      - device/monitors_sockets/general.yaml 
+    refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+
 
 
