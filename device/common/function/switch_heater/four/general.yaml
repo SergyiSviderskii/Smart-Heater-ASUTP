@@ -4,7 +4,7 @@ substitutions:
   
 script:
   - id: script_switching
-    mode: single # Железный режим без прерываний!
+    mode: single # An ironclad mode with no interruptions!
     then:
     
       - script.stop: script_thermostat_heater_idle
@@ -13,12 +13,12 @@ script:
           
       - text_sensor.template.publish:
           id: text_sensor_device_status
-          state: "🔀 Коммутация"  
+          state: "🔀 Switching"   
           
       - switch.turn_on: switch_relay4 # Размыкаем силовой курок
 
       - lambda: |-      
-          ESP_LOGE("main", "1 Мощность ПЛЭН: %s  Статус Устройства: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
+          ESP_LOGE("main", "1 POWER FRH: %s  Device Status: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
 
       - delay: 3000ms # Ждем гашения дуги контактов
 
@@ -28,34 +28,34 @@ script:
               id(switch_relay1).turn_on();
               id(switch_relay2).turn_on();
               id(switch_relay3).turn_on();
-              id(text_sensor_power_frh).publish_state("🔹 Минимум"); 
+              id(text_sensor_power_frh).publish_state("🔹 Minimum"); 
           } 
           else if (id(frh_mode) == "MEDIUM_MINUS") {
               id(switch_relay1).turn_off();
               id(switch_relay2).turn_on();
               id(switch_relay3).turn_on();
-              id(text_sensor_power_frh).publish_state("👇 Средняя-минус");
+              id(text_sensor_power_frh).publish_state("👇 Medium -");
           } 
           else if (id(frh_mode) == "MEDIUM_PLUS") {
               id(switch_relay1).turn_off();
               id(switch_relay2).turn_off();
               id(switch_relay3).turn_on();
-              id(text_sensor_power_frh).publish_state("👆 Средняя-плюс");
+              id(text_sensor_power_frh).publish_state("👆 Medium +");
           } 
           else if (id(frh_mode) == "MAXIMUM") {
               id(switch_relay1).turn_off();
               id(switch_relay2).turn_off();
               id(switch_relay3).turn_off();
-              id(text_sensor_power_frh).publish_state("🔥 Максимум");
+              id(text_sensor_power_frh).publish_state("🔥 Maximum");
           } 
           else if (id(frh_mode) == "OFF") {
               id(switch_relay1).turn_off();
               id(switch_relay2).turn_off();
               id(switch_relay3).turn_off();
-              id(text_sensor_power_frh).publish_state("❌ Отключено");             
+              id(text_sensor_power_frh).publish_state("❌ OFF ");           
           }        
           
-          ESP_LOGE("main", "2 Мощность ПЛЭН: %s  Статус Устройства: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());          
+          ESP_LOGE("main", "2 POWER FRH: %s  Device Status: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());          
 
       - script.execute: script_delay_switching_on
 
@@ -73,11 +73,11 @@ script:
                 then: 
                   - if:
                       condition: 
-                        lambda: 'return id(frh_mode) != "OFF";'
+                        - lambda: 'return id(frh_mode) != "OFF";'
                       then:                       
                         - text_sensor.template.publish:
                             id: text_sensor_device_status
-                            state: "📈 Набор Мощности⚡" 
+                            state: "🔥 Power Gain" 
                         - switch.turn_off: switch_relay4                
                         - if:
                             condition: 
@@ -91,11 +91,11 @@ script:
                 else: 
                   - text_sensor.template.publish:
                       id: text_sensor_device_status
-                      state: "⏳Ожидание💤"     
+                      state: "⏳Expectation "     
           else:         
             - text_sensor.template.publish:
                 id: text_sensor_device_status
-                state: "⚙️Автономный Нагрев🔥"
+                state: "🌡Autonomous Heating" 
             - switch.turn_off: switch_relay4  
             - if:
                 condition: 
@@ -108,7 +108,7 @@ script:
       - script.execute: script_boot_switching_finished             
 
       - lambda: |-          
-          ESP_LOGE("main", "3 Мощность ПЛЭН: %s  Статус Устройства: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
+          ESP_LOGE("main", "3 POWER FRH: %s  Device Status: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
           
   - id: script_thermostat_heater_idle  
     mode: single     
@@ -116,7 +116,7 @@ script:
       - delay: 60000ms   
       
       - lambda: |- 
-          ESP_LOGE("main", "60000ms Мощность ПЛЭН: %s  Статус Устройства: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
+          ESP_LOGE("main", "60000ms POWER FRH: %s  Device Status: %s", id(text_sensor_power_frh).state.c_str(), id(text_sensor_device_status).state.c_str());      
 
       - lambda: |-  
 
@@ -134,7 +134,7 @@ script:
       
 
 binary_sensor:
-  # включение/выключение реле на устройстве 
+  # turning the relay on/off on the device
   - platform: gpio
     pin:
       number: $number_binary_sensor_1
@@ -217,7 +217,7 @@ binary_sensor:
               
  
 switch:
-  # индикация (LED) включения/выключение реле на устройстве       
+  # LED indicator for relay on/off status on the device       
   - platform: gpio
     id: switch_relay1
     pin: $number_switch_1
