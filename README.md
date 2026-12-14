@@ -232,10 +232,9 @@ packages:
 ```
 
 ### 📐 Interactive Wiring Diagrams
-* 🌐 **[Open Interactive Wiring Diagram in Browser (HTML Preview)]([https://github.io](https://htmlpreview.github.io/?https://github.com/SergyiSviderskii/Smart-Heater-ASUTP/blob/main/wiring-diagrams.html
-))**
-* ✏️ **[Open Editable Schematic in diagrams.net (.drawio)]([https://diagrams.net](https://viewer.diagrams.net/?tags=%7B%7D&highlight=0000ff&edit=_blank&layers=1&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FSergyiSviderskii%2FSmart-Heater-ASUTP%2Fmain%2Fwiring-diagrams.drawio
-))**
+* 🌐 **[Open Interactive Wiring Diagram in Browser (HTML Preview)](https://htmlpreview.github.io/?https://github.com/SergyiSviderskii/Smart-Heater-ASUTP/blob/main/wiring-diagrams.html)**
+* ✏️ **[Open Editable Schematic in diagrams.net (.drawio)](https://viewer.diagrams.net/?tags=%7B%7D&highlight=0000ff&edit=_blank&layers=1&nav=1#Uhttps%3A%2F%2Fraw.githubusercontent.com%2FSergyiSviderskii%2FSmart-Heater-ASUTP%2Fmain%2Fwiring-diagrams.drawio)**
+
 
 
 
