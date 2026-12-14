@@ -34,10 +34,10 @@ esphome:
           state: OFF 
       - text_sensor.template.publish:
           id: point_bssid
-          state: "Нет данных"   
+          state: "No data"  
       - text_sensor.template.publish:
           id: bssid_point
-          state: "Нет данных"     
+          state: "No data"     
           
       - script.execute: script_switching  
 
