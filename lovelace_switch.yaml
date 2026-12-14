@@ -1,4 +1,4 @@
-# house__switch_frh - replace with the actual name in home assistant
+# house_switch_frh - replace with the actual name in home assistant
 
 type: vertical-stack
 cards:
