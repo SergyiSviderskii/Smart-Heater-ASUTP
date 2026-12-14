@@ -1,5 +1,5 @@
 substitutions:
-  friendly_name: "🔥 Монитор Отопления" 
+  friendly_name: "🔥 Heating Monitor" 
   esp8266_board: esp01_1m
   logger_baud_rate: 0
   
