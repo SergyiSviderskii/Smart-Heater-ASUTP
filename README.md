@@ -224,8 +224,9 @@ packages:
     url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
     ref: main
     files:
-      - device/common/function/monitors_sockets/esp8266/general.yaml 
+      - device/common/function/monitors_sockets/esp8266/sonoff_pow_r2.yaml
       - device/common/function/monitors_sockets/esp8266/general.yaml  
+      - device/common/function/monitors_sockets/general.yaml  
       - device/monitors_sockets/general.yaml 
     refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
