@@ -231,5 +231,8 @@ packages:
     refresh: 1d                                                                 # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 
+📐 **[Open Interactive Wiring Diagram in Browser (diagrams.net)](https://diagrams.net)**
+
+
 
 
