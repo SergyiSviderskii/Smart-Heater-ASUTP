@@ -134,12 +134,17 @@ Create a new device in ESPHome, make sure all required keys from `secrets.yaml` 
 
 ```yaml
 # HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 1
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself.
 substitutions:
-  hostname: "thermostat-electric-heating"
-  installation_area: "dom - ..."
-  reload_config: "climate.dom_termostat" # Replace with your actual climate entity_id
-  esphome_service: "switch_..."          # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
-                                         # switch_heater_four_tuya_wr3_4x )
+  hostname: "thermostat-electric-heating" # device name 
+  password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
+  installation_area: "dom - ..."          # location zone 
+  reload_config: "climate.dom_termostat"  # Replace with your actual climate entity_id
+  esphome_service: "switch_..."           # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
+                                          # switch_heater_four_tuya_wr3_4x )
 
 packages:
   thermostat_base:
@@ -152,10 +157,14 @@ packages:
 ```
 ```yaml
 # SWITCH SONOFF DUAL R2 V1.4 
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself.
 substitutions:
-  hostname: "switch-heater-two"
-  password_ota: ""
-  installation_area: "house"
+  hostname: "switch-heater-two"     # device name 
+  password_ota: ""                  # set the device profile via an over-the-air (OTA) firmware update
+  installation_area: "house"        # location zone
 
 packages:
   switch_heater_two:
@@ -168,10 +177,14 @@ packages:
 ```
 ```yaml
 # switch 4x sonoff esp8266
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself.
 substitutions:
-  hostname: "switch-heater-four-sonoff-4x"
-  password_ota: ""
-  installation_area: "house"
+  hostname: "switch-heater-four-sonoff-4x"     # device name 
+  password_ota: ""                             # set the device profile via an over-the-air (OTA) firmware update
+  installation_area: "house"                   # location zone
 
 packages:
   switch_heater_four_sonoff_4x:
@@ -185,10 +198,14 @@ packages:
 ```
 ```yaml
 # switch 4x tuya wr3
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself. 
 substitutions:
-  hostname: "switch-heater-four-tuya-wr3-4x"
-  password_ota: ""
-  installation_area: "house"
+  hostname: "switch-heater-four-tuya-wr3-4x"   # device name 
+  password_ota: ""                             # set the device profile via an over-the-air (OTA) firmware update
+  installation_area: "house"                   # location zone
 
 packages:
   switch_heater_four_tuya_wr3_4x:
@@ -202,10 +219,14 @@ packages:
 ```
 ```yaml
 # swith sonoff pow r2
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself. 
 substitutions:
-  hostname: "monitor-heater"
-  password_ota: ""
-  installation_area: "house"                                     
+  hostname: "monitor-heater"                                                    # device name
+  password_ota: ""                                                              # set the device profile via an over-the-air (OTA) firmware update
+  installation_area: "house"                                                    # location zone
   current_max: "8"                                                              # strictly controlled monitor current
   timer_start: "30000ms"                                                        # This is a time setting used when multiple devices are involved, to ensure they do not all turn on at the same time.
 
