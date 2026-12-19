@@ -69,7 +69,7 @@ Switcher behavior depends on the phase when the link to the thermostat is lost.
 ## 📂 Repository Structure
 
 The project follows a clean, modular structure matching your deployment files:
-*   `./example_automationss_ha/`- Here example of heating automation that demonstrate how the system can be adjusted based on the season or the presence of people in an area, as well as how it recovers following a loss of connectivity or a power failure—this is the principle I use in my own setup.
+*   `./example_automationss_ha/`- Here example of heating automation that demonstrate how the system can be adjusted based on the season or the presence of people in an area, as well as how it recovers following a loss of connectivity or a power failure—this is the principle I use in my own setup.For a better understanding of certain entities—in this case, activation zones—here is a link: https://github.com/SergyiSviderskii/outdoor-lighting-false-trigger-protection/tree/main/home_assistant_automations_system_layer
 *   `./components/my_components/tuya_uart/` — Custom low-level ESPHome external components tailored specifically for **Tuya Thermostats v1** over the UART bus.
 *   `./device/` / Root — ESPHome `.yaml` configuration files for various hardware node types:
     *   `thermostat-electric-heating.yaml` — Primary climate management module interfacing with Tuya v1 thermostats.
