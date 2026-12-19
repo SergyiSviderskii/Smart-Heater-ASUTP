@@ -1,0 +1,17 @@
+{# These are Xiaomi hygrometers that operate via a Bluetooth-to-Wi-Fi bridge; there are two such bridges here.#}
+
+{% set s = [
+  'sensor.dom_veranda_rozetki_ulichnye_temperatura_dom_veranda',
+  'sensor.dom_garazh_monitor_vorot_temperatura_dom_seni',
+  'sensor.dom_garazh_monitor_vorot_temperatura_dom_letniaia_kukhnia',
+  'sensor.dom_garazh_monitor_vorot_temperatura_dom_garazh'
+] %}
+{# First, we convert the states to floats (if a value is not a number, we set it to `None`), and then we select only the valid numbers that fall within the range of -1 to 40 #}
+{% set v = s | map('states') | map('float', default=none) | select('is_number') | select('>', -1) | select('<', 40) | list %}
+
+{% if v | length > 0 %}
+  {{ v | average | round(0) | int }}
+{% else %}
+  {# FIXED: Instead of the string 'unavailable', we now return the last numerical state of the same sensor, or 0 as a fallback #}
+  {{ this.state | float(0.0) | round(0) | int }}
+{% endif %}

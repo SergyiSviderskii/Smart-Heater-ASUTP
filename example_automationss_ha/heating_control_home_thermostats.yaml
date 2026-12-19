@@ -1,0 +1,476 @@
+- id: ''
+  alias: Heating control (home - thermostats)
+  description: Maintaining the 'off' state during the transition period. Calendar windows + temperature.
+  
+  triggers:
+    # 1. Change in the area occupied by residents
+    - trigger: state
+      entity_id: input_boolean.auxiliary_automation_components_have_entered_or_exited_the_heating_control_zone
+      to:
+        - "on"
+        - "off"
+
+    # 2. Key triggers for seasonal transitions — based on weekly temperatures
+    
+    # SUMMER
+    - trigger: numeric_state
+      # auxiliary sensor template in a file within a folder (average_temperature_week_gismeteo.yaml)
+      entity_id: sensor.average_temperature_week_gismeteo 
+      above: 20
+      for:
+        hours: 6
+      id: summer_week
+      
+    - trigger: numeric_state
+      # auxiliary sensor template in a file within a folder (average_temperature_heated_rooms_house_xiaomi.yaml)
+      entity_id: sensor.average_temperature_heated_rooms_house_xiaomi
+      above: 23
+      for: { hours: 6 }
+      id: summer_week        
+      
+    # WINTER
+    - trigger: numeric_state
+      entity_id: sensor.average_temperature_week_gismeteo
+      below: 10
+      for:
+        hours: 6      
+      id: winter_week
+      
+    - trigger: numeric_state
+      entity_id: sensor.average_temperature_heated_rooms_house_xiaomi
+      below: 17
+      for: { hours: 6 }
+      id: winter_week   
+      
+    # Emergency Summer: The street has been without power for 6 hours, and it’s hot inside the house.
+    - trigger: template
+      id: summer_house_emergency
+       # auxiliary sensor template in a file within a folder (average_temperature_house_thermostats.yaml)
+       # sensor.home_assistant_temperature - Gismeteo integration
+      value_template: >-
+        {{ (is_state('sensor.home_assistant_temperature', 'unavailable') or 
+            is_state('sensor.home_assistant_temperature', 'unknown')) and 
+          states('sensor.average_temperature_house_thermostats') | float(0) > 25 }}
+      for:
+        hours: 6
+
+    - trigger: template
+      id: summer_house_emergency
+       # auxiliary sensor template in a file within a folder (average_temperature_....yaml)
+       # sensor.home_assistant_temperature - Gismeteo integration      
+      value_template: >-
+        {{ (is_state('sensor.average_temperature_heated_rooms_house_xiaomi', 'unavailable') or 
+            is_state('sensor.average_temperature_heated_rooms_house_xiaomi', 'unknown')) and 
+          states('sensor.average_temperature_unheated_rooms_house_xiaomi') | float(0) > 18 }}
+      for:
+        hours: 6  
+
+    # Emergency Winter: The street is left exposed for an hour, and it’s cold inside the house
+    - trigger: template
+      id: winter_house_emergency
+       # auxiliary sensor template in a file within a folder (average_temperature_house_thermostats.yaml)
+       # sensor.home_assistant_temperature - Gismeteo integration      
+      value_template: >-
+        {{ (is_state('sensor.home_assistant_temperature', 'unavailable') or 
+            is_state('sensor.home_assistant_temperature', 'unknown')) and 
+          states('sensor.average_temperature_house_thermostats') | float(99) < 14 }}
+      for:
+        hours: 1
+
+    - trigger: template
+      id: winter_house_emergency
+       # auxiliary sensor template in a file within a folder (average_temperature_....yaml)
+       # sensor.home_assistant_temperature - Gismeteo integration       
+      value_template: >-
+        {{ (is_state('sensor.average_temperature_heated_rooms_house_xiaomi', 'unavailable') or 
+            is_state('sensor.average_temperature_heated_rooms_house_xiaomi', 'unknown')) and 
+          states('sensor.average_temperature_unheated_rooms_house_xiaomi') | float(99) < 10 }}
+      for:
+        hours: 1
+      
+    # 4. Daily status check (04:00)
+    - trigger: time
+      at: "04:00"
+      id: daily_check
+
+    # 5. Daily report: daily status check (04:00)      
+    - trigger: time
+      at: "09:00"
+      id: morning_check        
+
+    # 6. Restoring thermostats in the network
+    - trigger: state
+      entity_id:
+        - switch.dom_vannaia_termostat_on_off
+        - switch.dom_spalnia_termostat_on_off
+        - switch.dom_koridor_termostat_on_off
+        - switch.dom_zal_termostat_on_off
+        - switch.dom_kukhnia_termostat_on_off
+        - switch.dom_gostinaia_termostat_on_off
+      from:
+        - unavailable
+        - unknown
+      for:
+        seconds: 5     
+
+  conditions: []
+
+  actions: 
+    - if:
+        - condition: trigger
+          id: morning_check  
+      then:
+        # Checks at 09:00 whether the season has changed overnight, and sends a notification
+        - if:
+            # We send the report only if the night-switch flag is enabled.
+            - condition: state
+              entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override
+              state: 'on'
+          then:
+            - action: script.notify_message
+              data:
+                title: >-
+                  {{ '❄️ Heating: 'Winter' mode enabled' if is_state('input_boolean.auxiliary_heating_automation_season', 'on') else '☀️ ОHeating: 'ummer'mode enabled }}
+                message: |
+                  🏡 During a nighttime check at 04:00, the status of the heating season was changed.
+                
+                  Current status: {{ 'ACTIVE (WINTER) 🔥' if is_state('input_boolean.auxiliary_heating_automation_season', 'on') else 'OFF (SUMMER) ☀️' }}
+                  Residents: {{ 'At home 🏡' if is_state('input_boolean.auxiliary_automation_components_have_entered_or_exited_the_heating_control_zone', 'on') else 'They left 🚗' }}
+                
+                  🌡️ Street (forecast): {{ states('sensor.average_temperature_week_gismeteo') }}°C
+                  🌡️ House (Xiaomi): {{ states('sensor.average_temperature_heated_rooms_house_xiaomi') }}°C
+                  🌡 In the annexes (Xiaomi): {{ states('sensor.average_temperature_unheated_rooms_house_xiaomi') }}°C
+                  
+                  📅 Calendar month: {% set months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] %}{{ months[now().month - 1] }} 
+            
+            # Reset the external helper flag until the following night
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override  
+
+          else: []                
+                
+      else:            
+        # ==================================================================
+        # STEP 1: AUTOMATIC SWITCHING OF THE SEASON TOGGLE
+        # ==================================================================
+        - choose:
+            # --- STEP 1: AUTOMATIC SWITCHING OF THE SEASON TOGGLE ---
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'on'
+                - condition: trigger
+                  id: summer_week
+                - condition: template
+                  value_template: >-
+                    {% set m = now().month %}
+                    {{ m >= 5 and m <= 9 }}
+              sequence:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.auxiliary_heating_automation_season
+                - action: input_boolean.turn_on
+                  target:
+                     entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override                    
+                - action: script.notify_message
+                  data:
+                    title: "☀️ Heating: Summer mode"
+                    message: |
+                      🏡☀️ The heating season has officially ended.
+                      📈🌡️ Reason: the average temperature for the week rose above the threshold.
+                      🏖️🔌 All thermostats are set to Holiday mode and power is off.
+                 
+                      
+            # --- SUMMER: emergency home insurance (weather station froze up, it’s hot inside the house) ---
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'on'            
+                - condition: trigger
+                  id: summer_house_emergency
+              sequence:
+                - action: input_boolean.turn_off
+                  target:
+                    entity_id: input_boolean.auxiliary_heating_automation_season
+                - action: input_boolean.turn_on
+                  target:
+                     entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override                    
+                - action: script.notify_message
+                  data:
+                    title: "⚠️ Heating: Summer mode (FAULT)"
+                    message: |
+                      📡❌ The weather station has frozen up! An emergency routine has been triggered.
+                      🏠🌡 Reason: the temperature in the house rose above 25°C, with no fresh air coming in from outside.
+                      🔌🛑 Heating has been forcibly shut off, and thermostats have been de-energized.
+    
+            # --- WINTER: based on a weekly sensor (primary; Oct–Apr only) ---
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'off'            
+                - condition: trigger
+                  id: winter_week
+                - condition: template
+                  value_template: >-
+                    {% set m = now().month %}
+                    {{ m >= 10 or m <= 4 }}
+              sequence:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.auxiliary_heating_automation_season
+                - action: input_boolean.turn_on
+                  target:
+                     entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override                      
+                - action: script.notify_message
+                  data:
+                    title: "❄️ Heating: Winter mode"
+                    message: |
+                      🏡❄️ The heating season has officially begun.
+                      📉🌡️ Reason: the average temperature for the week fell below the thresholdй.
+                      🔥🔌 The thermostats have been successfully put into operation and set to a schedule.
+
+    
+            # --- WINTER: emergency home insurance (weather station froze up, house cooled down) ---
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'off'             
+                - condition: trigger
+                  id: winter_house_emergency
+              sequence:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.auxiliary_heating_automation_season
+                - action: input_boolean.turn_on
+                  target:
+                     entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override                      
+                - action: script.notify_message
+                  data:
+                    title: "⚠️ Heating: Winter mode (FAULT)"
+                    message: |
+                      📡❌ The weather station has frozen up! An emergency routine has been triggered.
+                      🏠❄️ Reason: a dangerous drop in temperature has been recorded inside the building, with no updates received from outside.
+                      🔌🔥 Heating has been switched on to protect the house from freezing!
+                      
+            # --- DAILY CHECK (04:00): quiet recalculation ---
+            - conditions:
+                - condition: trigger
+                  id: daily_check
+              sequence:
+                  
+                - if:
+                    # --- SUMMER: based on a weekly sensor (primary; May–Sept only) -                
+                    - condition: template
+                      value_template: >-
+                        {{ states('sensor.average_temperature_week_gismeteo') | float(-99) > 20 or
+                          states('sensor.average_temperature_heated_rooms_house_xiaomi') | float(-99) > 23}}
+                    - condition: template
+                      value_template: >-
+                        {% set m = now().month %}
+                        {{ m >= 5 and m <= 9 }} 
+                    - condition: state
+                      entity_id: input_boolean.auxiliary_heating_automation_season
+                      state: 'on'                    
+                  then:
+                    - action: input_boolean.turn_off
+                      target:
+                        entity_id: input_boolean.auxiliary_heating_automation_season
+                    # A change has occurred — we set our external helper flag.                        
+                    - action: input_boolean.turn_on
+                      target:
+                        entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override 
+                  else: []
+                
+                - if:
+                    # --- WINTER: based on a weekly sensor (primary; Oct–Apr only) --                
+                    - condition: template
+                      value_template: >-
+                        {{ states('sensor.average_temperature_week_gismeteo') | float(99) < 8 or
+                          states('sensor.average_temperature_heated_rooms_house_xiaomi') | float(99) < 17 }}
+                    - condition: template
+                      value_template: >-
+                        {% set m = now().month %}
+                        {{ m >= 10 or m <= 4 }} 
+                    - condition: state
+                      entity_id: input_boolean.auxiliary_heating_automation_season
+                      state: 'off'                     
+                  then:
+                    - action: input_boolean.turn_on
+                      target:
+                        entity_id: input_boolean.auxiliary_heating_automation_season    
+                    # A change has occurred — we set our external helper flag.                        
+                    - action: input_boolean.turn_on
+                      target:
+                        entity_id: input_boolean.auxiliary_heating_automation_included_seasonal_nighttime_override
+                  else: []
+                
+        # A short delay to allow the toggle state to be recorded in the database
+        - delay: "00:00:01"
+    
+        # ==================================================================
+        # STEP 2: THERMOSTAT CONTROL (WITH PROTECTION AGAINST AIRWAVE SPAM AND NETWORK FAILURES)
+        # ==================================================================
+        - choose:
+            # ==========================================================
+            # ACTUAL "WINTER" MODE: Heating must be operational
+            # ==========================================================
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'on'            
+              sequence:
+                - repeat:
+                    for_each:
+                      - vannaia
+                      - spalnia
+                      - koridor
+                      - zal
+                      - kukhnia
+                      - gostinaia
+                    sequence:
+                      # ==================================================================
+                      # THE MAIN COMMUNICATION BARRIER: If a device is dead, skip it immediately.
+                      # ==================================================================
+                      - if:
+                          - condition: template
+                            value_template: "{{ states('switch.dom_' ~ repeat.item ~ '_termostat_on_off') in ['unavailable', 'unknown'] }}"
+                        then: [] # Мгновенный выход для этого объекта, идем к следующему
+
+                        else:
+                          # 1. If the thermostat is physically switched off, first turn it on.
+                          - if:
+                              - condition: template
+                                value_template: "{{ is_state('switch.dom_' ~ repeat.item ~ '_termostat_on_off', 'off') }}"
+                            then:
+                              - action: switch.turn_on
+                                target:
+                                  entity_id: "switch.dom_{{ repeat.item }}_termostat_on_off"
+                                  
+                              - delay: "00:00:01"
+                              
+                            else: [] # For a beautiful trace visualization in the HA interface 
+
+                          # 2. The lock must always be disengaged for manual control.
+                          - if:
+                              - condition: template
+                                value_template: "{{ is_state('switch.dom_' ~ repeat.item ~ '_termostat_lock', 'on') }}"
+                            then:
+                              - action: switch.turn_off
+                                target:
+                                  entity_id: "switch.dom_{{ repeat.item }}_termostat_lock"
+                                  
+                              - delay: "00:00:01"
+                            
+                            else: [] # For a beautiful trace visualization in the HA interface    
+
+                          # 3. MODE MANAGEMENT (With Manual and TempProg protection, for when we are at home)
+                          - sequence:
+                              - variables:
+                                  is_home: "{{ is_state('input_boolean.auxiliary_automation_components_have_entered_or_exited_the_heating_control_zone', 'on') }}"
+                                  current_mode: "{{ states('select.dom_' ~ repeat.item ~ '_termostat_mode') }}"
+                                  target_mode: "{{ 'Program' if is_home else 'Holiday' }}"
+                              
+                              - if:
+                                  - condition: template
+                                    value_template: >-
+                                      {% if is_home and current_mode in ['Manual', 'TempProg'] %}
+                                        false
+                                      {% else %}
+                                        {{ current_mode != target_mode }}
+                                      {% endif %}
+                                then:
+                                  - action: select.select_option
+                                    target:
+                                      entity_id: "select.dom_{{ repeat.item }}_termostat_mode"
+                                    data:
+                                      option: "{{ target_mode }}"
+                                      
+                                  - delay: "00:00:01"
+                                  
+                                else: [] # For a beautiful trace visualization in the HA interface 
+                            
+
+                        
+            # ==========================================================
+            # TRUE "SUMMER" MODE: Everything must be guaranteed to be switched off
+            # ==========================================================
+            - conditions:
+                - condition: state
+                  entity_id: input_boolean.auxiliary_heating_automation_season
+                  state: 'off'
+              sequence:
+                - repeat:
+                    for_each:
+                      - vannaia
+                      - spalnia
+                      - koridor
+                      - zal
+                      - kukhnia
+                      - gostinaia
+                    sequence:
+                      # Skip the device if it is completely dead (unavailable / unknown)
+                      - if:
+                          - condition: template
+                            value_template: "{{ states('switch.dom_' ~ repeat.item ~ '_termostat_on_off') in ['unavailable', 'unknown'] }}"
+                        then: [] # An immediate exit for this device; moving on to the next one.
+
+                        else:
+                          # STEP 1: Check the mode. If it is not yet set to "Holiday," initiate the transition sequence.
+                          - if:
+                              - condition: template
+                                value_template: "{{ states('select.dom_' ~ repeat.item ~ '_termostat_mode') != 'Holiday' }}"
+                            then:
+                              # А: If the device screen was off, we wake up the board so that it can receive the mode command.
+                              - if:
+                                  - condition: template
+                                    value_template: "{{ is_state('switch.dom_' ~ repeat.item ~ '_termostat_on_off', 'off') }}"
+                                then:      
+                                  - action: switch.turn_on
+                                    target:
+                                      entity_id: "switch.dom_{{ repeat.item }}_termostat_on_off"
+                                      
+                                  - delay: "00:00:01" 
+                                
+                                else: [] # For a beautiful trace visualization in the HA interface     
+
+                              # B: Check and disable the button lock (otherwise, the mode cannot be changed)
+                              - if:
+                                  - condition: template
+                                    value_template: "{{ is_state('switch.dom_' ~ repeat.item ~ '_termostat_lock', 'on') }}"
+                                then:
+                                  - action: switch.turn_off
+                                    target:
+                                      entity_id: "switch.dom_{{ repeat.item }}_termostat_lock"
+                                  - delay: "00:00:01" 
+                                  
+                                else: [] # For a beautiful trace visualization in the HA interface      
+
+                              # C: Switching the device to 'Holiday' safe mode
+                              - action: select.select_option
+                                target:
+                                  entity_id: "select.dom_{{ repeat.item }}_termostat_mode"
+                                data:
+                                  option: 'Holiday'
+                                  
+                              - delay: "00:00:01"
+                              
+                            else: [] # For a beautiful trace visualization in the HA interface  
+
+                          # STEP 2: The final stage of energy saving. If the mode is ALREADY set to "Holiday" but the screen is still ON, turn it OFF.
+                          - if:
+                              - condition: template
+                                value_template: "{{ is_state('select.dom_' ~ repeat.item ~ '_termostat_mode', 'Holiday') }}"
+                              - condition: template
+                                value_template: "{{ is_state('switch.dom_' ~ repeat.item ~ '_termostat_on_off', 'on') }}"
+                            then:
+                              - action: switch.turn_off
+                                target:
+                                  entity_id: "switch.dom_{{ repeat.item }}_termostat_on_off"
+                              - delay: "00:00:01"
+                              
+                            else: [] # For a beautiful trace visualization in the HA interface   
+                            
+
+  mode: queued
+  max: 25

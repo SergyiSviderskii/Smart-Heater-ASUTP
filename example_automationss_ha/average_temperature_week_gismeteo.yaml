@@ -1,0 +1,38 @@
+{% set w = [3, 3, 2, 2, 1, 1, 1, 1] %}
+{% set app_entities = [
+  'sensor.home_assistant_apparent_temperature',
+  'sensor.home_assistant_apparent_temperature_forecast_0d',
+  'sensor.home_assistant_apparent_temperature_forecast_1d',
+  'sensor.home_assistant_apparent_temperature_forecast_2d',
+  'sensor.home_assistant_apparent_temperature_forecast_3d',
+  'sensor.home_assistant_apparent_temperature_forecast_4d',
+  'sensor.home_assistant_apparent_temperature_forecast_5d',
+  'sensor.home_assistant_apparent_temperature_forecast_6d'
+] %}
+{% set real_entities = [
+  'sensor.home_assistant_temperature',
+  'sensor.home_assistant_temperature_forecast_0d',
+  'sensor.home_assistant_temperature_forecast_1d',
+  'sensor.home_assistant_temperature_forecast_2d',
+  'sensor.home_assistant_temperature_forecast_3d',
+  'sensor.home_assistant_temperature_forecast_4d',
+  'sensor.home_assistant_temperature_forecast_5d',
+  'sensor.home_assistant_temperature_forecast_6d'
+] %}
+
+{% set app = app_entities | map('states') | map('float', none) | reject('none') | list %}
+{% set real = real_entities | map('states') | map('float', none) | reject('none') | list %}
+
+{% if app | count == 8 and real | count == 8 %}
+  {% set total_w = w | sum %}
+  {% set ns = namespace(app_sum=0, real_sum=0) %}
+  {% for i in range(8) %}
+    {% set ns.app_sum = ns.app_sum + app[i] * w[i] %}
+    {% set ns.real_sum = ns.real_sum + real[i] * w[i] %}
+  {% endfor %}
+  {% set app_avg = ns.app_sum / total_w %}
+  {% set real_avg = ns.real_sum / total_w %}
+  {{ ((real_avg * 0.6) + (app_avg * 0.4)) | round(0) | int }}
+{% else %}
+  {{ this.state | float(0.0) | round(0) | int }}
+{% endif %}
