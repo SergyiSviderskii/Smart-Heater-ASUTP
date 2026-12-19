@@ -136,7 +136,7 @@ Create a new device in ESPHome, make sure all required keys from `secrets.yaml` 
 # HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 1
 substitutions:
   hostname: "thermostat-electric-heating"
-  installation_area: "dom"
+  installation_area: "dom - ..."
   reload_config: "climate.dom_termostat" # Replace with your actual climate entity_id
   esphome_service: "switch_..."          # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
                                          # switch_heater_four_tuya_wr3_4x )
