@@ -139,7 +139,7 @@ Create a new device in ESPHome, make sure all required keys from `secrets.yaml` 
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
 # To get rid of it completely, you need to comment it out in the code itself.
 substitutions:
-  hostname: "thermostat-electric-heating" # device name 
+  hostname: "thermostat-hy02b05-v1"       # device name 
   password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
   installation_area: "dom - ..."          # location zone 
   reload_config: "climate.dom_termostat"  # Replace with your actual climate entity_id
@@ -153,7 +153,31 @@ packages:
     files:
       - device/thermostats/general.yaml
       - device/common/function/thermostats/hy02b05_version_1.yaml
-    refresh: 1d                                                                # Use 'never' to lock the version, or '1d' to check for updates daily
+      - device/common/function/thermostats/hy02b05_version_1_and_3.yaml
+    refresh: 1d                                                               # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+```yaml
+# HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 3
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself.
+substitutions:
+  hostname: "thermostat-hy02b05-v3"       # device name 
+  password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
+  installation_area: "dom - ..."          # location zone 
+  reload_config: "climate.dom_termostat"  # Replace with your actual climate entity_id
+  esphome_service: "switch_..."           # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
+                                          # switch_heater_four_tuya_wr3_4x )
+
+packages:
+  thermostat_base:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/thermostats/general.yaml
+      - device/common/function/thermostats/hy02b05_version_1_and_3.yaml
+    refresh: 1d                                                               # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 ```yaml
 # SWITCH SONOFF DUAL R2 V1.4 
