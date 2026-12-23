@@ -767,64 +767,61 @@ binary_sensor:
   - platform: template 
     id: flag_work_week_save_1   
     
-# These two components are used in Smart-Heater-ASUTP.
-# See this repository: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP    
+  - platform: "tuya"
+    id: binary_sensor_heater     
+    sensor_datapoint: 102
+    on_state:              
+      then:  
+        - homeassistant.service:
+            service: esphome.${esphome_service}_heater_idle
+            data_template:
+              my_heater_idle: !lambda "return x ? \"true\" : \"false\";"    
 
-#   - platform: "tuya"
-#     id: binary_sensor_heater     
-#     sensor_datapoint: 102
-#     on_state:              
-#       then:  
-#         - homeassistant.service:
-#             service: esphome.${esphome_service}_heater_idle
-#             data_template:
-#               my_heater_idle: !lambda "return x ? \"true\" : \"false\";"    
-
-#   - platform: template
-#     id: thermostat_connected_heatet
-#     lambda: |-
-#       // 1. ROCK-SOLID PROTECTION: against NaN at startup (including binary sensor)
-#       if (std::isnan(id(my_climate).target_temperature)) return {};
-#       if (std::isnan(id(my_climate).current_temperature)) return {};
-#       if (std::isnan(id(working_hysteresis).state)) return {};
-#       if (std::isnan(id(binary_sensor_heater).state)) return {};
-#       if (std::isnan(id(switch_power).state) || !id(switch_power).state) return {};
+  - platform: template
+    id: thermostat_connected_heatet
+    lambda: |-
+      // 1. ROCK-SOLID PROTECTION: against NaN at startup (including binary sensor)
+      if (std::isnan(id(my_climate).target_temperature)) return {};
+      if (std::isnan(id(my_climate).current_temperature)) return {};
+      if (std::isnan(id(working_hysteresis).state)) return {};
+      if (std::isnan(id(binary_sensor_heater).state)) return {};
+      if (std::isnan(id(switch_power).state) || !id(switch_power).state) return {};
 
 
-#       // Get clean temperature values
-#       float target = id(my_climate).target_temperature;
-#       float current = id(my_climate).current_temperature;
+      // Get clean temperature values
+      float target = id(my_climate).target_temperature;
+      float current = id(my_climate).current_temperature;
       
-#       // Check hysteresis step
-#       if (id(working_hysteresis).state == 0.5f) {
-#         target = target + 0.1f;
-#       }
+      // Check hysteresis step
+      if (id(working_hysteresis).state == 0.5f) {
+        target = target + 0.1f;
+      }
 
-#       // 2. ACTIVATION LOGIC (Pulse generator sleep conditions):
-#       // Use validated id(binary_sensor_heater).state
-#       if (id(binary_sensor_heater).state || (current >= target)) {
-#         return false; 
-#       }
+      // 2. ACTIVATION LOGIC (Pulse generator sleep conditions):
+      // Use validated id(binary_sensor_heater).state
+      if (id(binary_sensor_heater).state || (current >= target)) {
+        return false; 
+      }
 
-#       // 3. TIMER OPERATION (Use global uint32_t to prevent overflow/hang after ~49 days)
-#       uint32_t current_time = millis();
+      // 3. TIMER OPERATION (Use global uint32_t to prevent overflow/hang after ~49 days)
+      uint32_t current_time = millis();
 
-#       if (current_time - id(last_heartbeat_time) >= 1000) {
-#         id(last_heartbeat_time) = current_time;
+      if (current_time - id(last_heartbeat_time) >= 1000) {
+        id(last_heartbeat_time) = current_time;
 
-#         // Toggle binary sensor state (generate heartbeat pulse)
-#         return !id(thermostat_connected_heatet).state;
-#       }
+        // Toggle binary sensor state (generate heartbeat pulse)
+        return !id(thermostat_connected_heatet).state;
+      }
       
-#       // Explicitly hold the current state
-#       return id(thermostat_connected_heatet).state; 
+      // Explicitly hold the current state
+      return id(thermostat_connected_heatet).state; 
 
-#     on_state:              
-#       then:  
-#         - homeassistant.service:
-#             service: esphome.${esphome_service}_connected 
-#             data_template:
-#               my_connected: !lambda "return x ? \"true\" : \"false\";"
+    on_state:              
+      then:  
+        - homeassistant.service:
+            service: esphome.${esphome_service}_connected 
+            data_template:
+              my_connected: !lambda "return x ? \"true\" : \"false\";"
 
 select: 
   - platform: "tuya"
