@@ -1,0 +1,12 @@
+# HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 3
+substitutions:
+  hostname: "thermostat-hy02b05-v3"   
+  #key_api: ""  
+  password_ota: "" 
+  installation_area: "dom"
+  reload_config: "climate.dom_thermostat"  # Name of an object in Home Assistant
+  
+
+packages:
+  - !include device/common/function/thermostats/hy02b05_version_1_and_3.yaml
+  - !include device/thermostats/general.yaml 
