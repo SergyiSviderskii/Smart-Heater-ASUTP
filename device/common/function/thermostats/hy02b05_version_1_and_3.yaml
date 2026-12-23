@@ -778,7 +778,6 @@ binary_sensor:
               my_heater_idle: !lambda "return x ? \"true\" : \"false\";"    
 
   - platform: template
-    name: "thermostat_connected_heatet"
     id: thermostat_connected_heatet
     lambda: |-
       // 1. ROCK-SOLID PROTECTION: against NaN at startup (including binary sensor)
