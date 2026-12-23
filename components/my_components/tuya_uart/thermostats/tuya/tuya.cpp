@@ -51,7 +51,8 @@ void Tuya::dump_config() {
   }
   for (auto &info : this->datapoints_) {
     if (info.type == TuyaDatapointType::RAW) {
-      ESP_LOGCONFIG(TAG, "  Datapoint %u: raw (value: %s)", info.id, format_hex_pretty(info.value_raw).c_str());
+      char hex_buf[format_hex_pretty_size(32)];
+      ESP_LOGCONFIG(TAG, "  Datapoint %u: raw (value: %s)", info.id, format_hex_pretty_to(hex_buf, info.value_raw.data(), info.value_raw.size()));
     } else if (info.type == TuyaDatapointType::BOOLEAN) {
       ESP_LOGCONFIG(TAG, "  Datapoint %u: switch (value: %s)", info.id, ONOFF(info.value_bool));
     } else if (info.type == TuyaDatapointType::INTEGER) {
@@ -215,12 +216,39 @@ void Tuya::handle_command_(uint8_t command, uint8_t version, const uint8_t *buff
         this->send_empty_command_(TuyaCommandType::DATAPOINT_QUERY);
       }
       break;
-    case TuyaCommandType::WIFI_RESET:
-      ESP_LOGE(TAG, "WIFI_RESET is not handled");
-      break;
     case TuyaCommandType::WIFI_SELECT:
-      ESP_LOGE(TAG, "WIFI_SELECT is not handled");
+    case TuyaCommandType::WIFI_RESET: {
+     if (this->protocol_version_ >= 3) {
+        // === CODE FOR VERSION 3 (and newer) ONLY ===
+        const bool is_select = (len >= 1);
+        TuyaCommand ack;
+        ack.cmd = is_select ? TuyaCommandType::WIFI_SELECT : TuyaCommandType::WIFI_RESET;
+        ack.payload.clear();
+        this->send_command_(ack);
+
+        uint8_t first = (is_select && buffer[0] == 0x01) ? 0x01 : 0x00;
+        const char *mode_str = (first == 0x01) ? "AP" : "EZ";
+
+        TuyaCommand st;
+        st.cmd = TuyaCommandType::WIFI_STATE;
+        st.payload = {first};
+        this->send_command_(st);
+        st.payload = {0x02};
+        this->send_command_(st);
+        st.payload = {0x03};
+        this->send_command_(st);
+        st.payload = {0x04};
+        this->send_command_(st);
+
+        ESP_LOGI(TAG, "%s received (%s), replied with WIFI_STATE confirming connection established",
+                 is_select ? LOG_STR_LITERAL("WIFI_SELECT") : LOG_STR_LITERAL("WIFI_RESET"), mode_str);
+      } else {
+        // === CODE FOR VERSION 1 ONLY ===
+        ESP_LOGE(TAG, "%s is not handled",
+                 command_type == TuyaCommandType::WIFI_SELECT ? LOG_STR_LITERAL("WIFI_SELECT") : LOG_STR_LITERAL("WIFI_RESET"));
+      }
       break;
+    }
     case TuyaCommandType::DATAPOINT_DELIVER:
       break;
     case TuyaCommandType::DATAPOINT_REPORT_ASYNC:
@@ -378,7 +406,8 @@ void Tuya::handle_datapoints_(const uint8_t *buffer, size_t len) {
     switch (datapoint.type) {
       case TuyaDatapointType::RAW:
         datapoint.value_raw = std::vector<uint8_t>(data, data + data_size);
-        ESP_LOGD(TAG, "Datapoint %u update to %s", datapoint.id, format_hex_pretty(datapoint.value_raw).c_str());
+          char hex_buf[format_hex_pretty_size(32)];
+          ESP_LOGD(TAG, "Datapoint %u update to %s", datapoint.id, format_hex_pretty_to(hex_buf, datapoint.value_raw.data(), datapoint.value_raw.size()));
         break;
       case TuyaDatapointType::BOOLEAN:
         if (data_size != 1) {
@@ -745,7 +774,8 @@ void Tuya::set_numeric_datapoint_value_(uint8_t datapoint_id, TuyaDatapointType 
 }
 
 void Tuya::set_raw_datapoint_value_(uint8_t datapoint_id, const std::vector<uint8_t> &value, bool forced) {
-  ESP_LOGD(TAG, "Setting datapoint %u to %s", datapoint_id, format_hex_pretty(value).c_str());
+  char hex_buf[format_hex_pretty_size(32)];
+  ESP_LOGD(TAG, "Setting datapoint %u to %s", datapoint_id, format_hex_pretty_to(hex_buf, value.data(), value.size()));
   optional<TuyaDatapoint> datapoint = this->get_datapoint_(datapoint_id);
   if (!datapoint.has_value()) {
     ESP_LOGW(TAG, "Setting unknown datapoint %u", datapoint_id);
