@@ -1,6 +1,6 @@
 # HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 1
 substitutions:
-  hostname: "thermostat-electric-heating"   
+  hostname: "thermostat-hy02b05-v1"   
   #key_api: ""  
   password_ota: "" 
   installation_area: "dom"
@@ -8,5 +8,6 @@ substitutions:
   
 
 packages:
+  - !include device/common/function/thermostats/hy02b05_version_1_and_3.yaml 
   - !include device/common/function/thermostats/hy02b05_version_1.yaml  
-  - !include device/thermostats/general.yaml  
+  - !include device/thermostats/general.yaml 
