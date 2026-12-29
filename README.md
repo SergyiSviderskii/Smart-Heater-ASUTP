@@ -281,5 +281,9 @@ Additionally, hardware connection and flashing details for all devices listed he
 
 > **OTA Password Note:** To ensure over-the-air (OTA) updates work properly, note that the OTA password setting (`password_ota`) is enabled (uncommented) by default in the configuration file. If you prefer not to use it, simply comment it out. I keep this feature active as a useful carryover from earlier ESPHome versions—it provides an extra layer of safety to prevent accidentally flashing the wrong firmware when managing multiple identical devices in the same home.
 
+## Acknowledgments
+
+* **Architecture & Testing:** All protocol reverse-engineering, hardware integration, and real-world testing were performed by the author.
+* **AI Development Assistance:** AI assistants (Google Gemini, Yandex Alice) were used as supporting tools for C++/YAML code refactoring, debugging, and documentation drafting.
 
 
