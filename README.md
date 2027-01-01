@@ -133,7 +133,7 @@ Instead of manually copying folders to `/config/esphome/`, you can pull the conf
 Create a new device in ESPHome, make sure all required keys from `secrets.yaml` are added to your local `/config/esphome/secrets.yaml`, and paste the following configuration:
 
 ```yaml
-# HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 1
+# HY02B05 TUYA (tywe3s)) PROTOCOL VERSION 1
 
 # Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
@@ -142,7 +142,7 @@ substitutions:
   hostname: "thermostat-hy02b05-v1"       # device name 
   password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
   installation_area: "dom - ..."          # location zone 
-  reload_config: "climate.dom_termostat"  # Replace with your actual climate entity_id
+  reload_config: "climate.dom_thermostat" # Name of an object in Home Assistant
   esphome_service: "switch_..."           # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
                                           # switch_heater_four_tuya_wr3_4x )
 
@@ -157,7 +157,7 @@ packages:
     refresh: 1d                                                               # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 ```yaml
-# HY02B05 TYUA (tywe3s)) PROTOCOL VERSION 3
+# HY02B05 TUYA (tywe3s)) PROTOCOL VERSION 3
 
 # Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
@@ -166,7 +166,7 @@ substitutions:
   hostname: "thermostat-hy02b05-v3"       # device name 
   password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
   installation_area: "dom - ..."          # location zone 
-  reload_config: "climate.dom_termostat"  # Replace with your actual climate entity_id
+  reload_config: "climate.dom_thermostat" # Name of an object in Home Assistant
   esphome_service: "switch_..."           # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
                                           # switch_heater_four_tuya_wr3_4x )
 
@@ -177,6 +177,29 @@ packages:
     files:
       - device/thermostats/general.yaml
       - device/common/function/thermostats/hy02b05_version_1_and_3.yaml
+    refresh: 1d                                                               # Use 'never' to lock the version, or '1d' to check for updates daily
+```
+```yaml
+# Beok Modbus DV313 (ESPHome / Home Assistant)
+
+# Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
+# eliminate the empty value—even empty quotation marks still act as a "passport" entry.
+# To get rid of it completely, you need to comment it out in the code itself.
+substitutions:
+  hostname: "thermostat-hy02b05-v3"       # device name 
+  password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
+  installation_area: "dom - ..."          # location zone 
+  reload_config: "climate.dom_thermostat" # Name of an object in Home Assistant
+  esphome_service: "switch_..."           # Host name of the switch that the thermostat will work with (example: switch_heater_two, switch_heater_four_sonoff_4x,
+                                          # switch_heater_four_tuya_wr3_4x )
+
+packages:
+  thermostat_base:
+    url: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP.git
+    ref: main
+    files:
+      - device/thermostats/general.yaml
+      - device/common/function/thermostats/beok_modbus_dv313.yaml
     refresh: 1d                                                               # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 ```yaml
