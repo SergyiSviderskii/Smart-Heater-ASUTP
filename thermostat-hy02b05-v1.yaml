@@ -1,3 +1,5 @@
+# HY02B05 TUYA (tywe3s)) PROTOCOL VERSION 1
+
 # Simply omitting a value in the firmware’s "password_ota" (configuration/metadata) does not
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
 # To get rid of it completely, you need to comment it out in the code itself.
