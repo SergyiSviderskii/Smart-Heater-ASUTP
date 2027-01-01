@@ -1,0 +1,2113 @@
+# Beok Modbus DV313 (ESPHome / Home Assistant)
+substitutions:
+  friendly_name: "♨️ Thermostat"
+  esp8266_board: esp8285 
+  restore_from_flash: false
+  reboot_timeout: 15min 
+  logger_baud_rate: 0 
+
+
+esphome:
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: update_wifi_icon
+      - binary_sensor.template.publish:
+          id: changes_points
+          state: OFF 
+         
+
+time:
+  - id: !extend homeassistant_time
+    on_time_sync:
+      - script.execute: sync_thermostat_time
+    on_time:
+      - seconds: 0
+        minutes: 0
+        hours: 3
+        then:
+          - script.execute: sync_thermostat_time
+
+uart:
+  id: modbus_uart
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 9600
+  stop_bits: 1
+  parity: NONE
+
+
+globals:
+  - id: checksum_number
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: checksum_number_1
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'    
+  - id: wifi_icon_last
+    type: int
+    restore_value: no
+    initial_value: '-1'
+  - id: wifi_icon_repeats
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: reg00_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg01_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg02_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg03_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg04_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg05_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: reg06_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: sched_lock_until
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+  - id: last_heartbeat_time
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'  
+
+modbus:
+  id: modbus_bus
+  uart_id: modbus_uart
+  send_wait_time: 150ms
+  turnaround_time: 100ms
+
+modbus_controller:
+  - id: beok_thermostat
+    address: 0x01
+    modbus_id: modbus_bus
+    update_interval: 3s
+
+script:
+  - id: update_wifi_icon
+    mode: single
+    then:
+      - delay: 800ms
+      - if:
+          condition:
+            not:
+              wifi.connected:
+          then:
+            - lambda: |-
+                if (id(wifi_icon_last) != 0) { id(wifi_icon_last) = 0; id(wifi_icon_repeats) = 0; }
+            - if:
+                condition:
+                  lambda: 'return id(wifi_icon_repeats) < 3;'
+                then:
+                  - lambda: 'id(wifi_icon_repeats) += 1;'
+                  - uart.write:
+                      id: modbus_uart
+                      data: [0xA5, 0xA5, 0x5A, 0x5A, 0xA1, 0xC1, 0xEC, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+          else:
+            - if:
+                condition:
+                  not:
+                    api.connected:
+                then:
+                  - lambda: |-
+                      if (id(wifi_icon_last) != 1) { id(wifi_icon_last) = 1; id(wifi_icon_repeats) = 0; }
+                  - if:
+                      condition:
+                        lambda: 'return id(wifi_icon_repeats) < 3;'
+                      then:
+                        - lambda: 'id(wifi_icon_repeats) += 1;'
+                        - uart.write:
+                            id: modbus_uart
+                            data: [0xA5, 0xA5, 0x5A, 0x5A, 0xA1, 0xC1, 0xEC, 0x03, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00]
+                else:
+                  - lambda: |-
+                      if (id(wifi_icon_last) != 2) { id(wifi_icon_last) = 2; id(wifi_icon_repeats) = 0; }
+                  - if:
+                      condition:
+                        lambda: 'return id(wifi_icon_repeats) < 3;'
+                      then:
+                        - lambda: 'id(wifi_icon_repeats) += 1;'
+                        - uart.write:
+                            id: modbus_uart
+                            data: [0xA5, 0xA5, 0x5A, 0x5A, 0xA1, 0xC1, 0xEC, 0x03, 0x04, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00]
+
+  - id: sync_thermostat_time
+    mode: single
+    then:
+      - delay: 500ms
+      - lambda: |-
+          auto now = id(homeassistant_time).now();
+          if (!now.is_valid()) return;
+          uint8_t wd = (now.day_of_week == 1) ? 7 : (now.day_of_week - 1);
+          uint16_t reg08 = ((uint16_t)now.hour << 8) | (uint8_t)now.minute;
+          uint16_t reg09 = ((uint16_t)now.second << 8) | wd;
+          std::vector<uint16_t> payload = {reg08, reg09};
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+              id(beok_thermostat), 0x0008, 2, payload);
+          id(beok_thermostat)->queue_command(cmd);
+
+# configuration overload             
+  - id: script_switch_off
+    mode: restart
+    then:
+      - delay: 100ms 
+      - if:     
+          condition:
+            - or:
+                - switch.is_off: switch_power
+                - and:
+                    - switch.is_on: switch_power            
+                    - switch.is_on: lock_datapoint
+          then: 
+            - if:     
+                condition:  
+                  - switch.is_on: setting
+                then:  
+                  - switch.turn_off: setting  
+          else:
+            - script.execute: script_lock_on                        
+      - if:     
+          condition: 
+            - switch.is_off: setting
+          then: 
+            - if:     
+                condition: 
+                  - switch.is_on: setting_points  
+                then:  
+                  - switch.turn_off: setting_points  
+                  
+      - if:     
+          condition: 
+            - switch.is_off: setting_points 
+          then: 
+            - if:     
+                condition:  
+                  - switch.is_on: cancel
+                then:  
+                  - switch.turn_off: cancel          
+            - if:     
+                condition:  
+                  - switch.is_on: save
+                then:  
+                  - switch.turn_off: save  
+          else:          
+            - if:
+                condition:
+                  switch.is_off: cancel
+                then:
+                  - if:
+                      condition:
+                        switch.is_on: save
+                      then:
+                        - switch.turn_off: save
+                else: 
+                  - if:
+                      condition:
+                        switch.is_on: save
+                      then:
+                        - sensor.template.publish:
+                            id: sending_number
+                            state: 30                          
+                        - script.execute: script_number
+                  
+  - id: script_number 
+    mode: single
+    then:
+      - lambda: |-
+          if (!std::isnan(id(sending_number_x).state) && !std::isnan(id(sending_number).state) && id(sending_number).state <= 23.0f) {
+
+            float x = id(sending_number_x).state;
+            switch ((int)id(sending_number).state) {
+              case 0:
+                if ((x * 60 + id(number_minutes_1).state) >= (id(number_hour_2).state * 60 + id(number_minutes_2).state) || \
+                  (x * 60 + id(number_minutes_1).state) >= (id(number_hour_6).state * 60 + id(number_minutes_6).state)) { 
+                  x = id(number_hour_1).state; 
+                id(number_hour_1).publish_state(x + 1);
+                }
+                id(number_hour_1).publish_state(x);  
+                break; 
+              case 1:
+                if ((id(number_hour_1).state * 60  + x ) >= (id(number_hour_2).state * 60 + id(number_minutes_2).state) || \
+                  (id(number_hour_1).state * 60  + x ) >= (id(number_hour_6).state * 60 + id(number_minutes_6).state)) { 
+                  x = id(number_minutes_1).state;  
+                id(number_minutes_1).publish_state(x + 1);
+                }
+                id(number_minutes_1).publish_state(x); 
+                break;  
+              case 2:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_1).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_1).publish_state(x + 1); 
+                }               
+                id(number_temperature_1).publish_state(x);   
+                break;   
+              case 3:
+                if ((x * 60 + id(number_minutes_2).state) <= (id(number_hour_1).state * 60 + id(number_minutes_1).state) || \
+                  (x * 60 + id(number_minutes_2).state) >= (id(number_hour_3).state * 60 + id(number_minutes_3).state)) { 
+                  x = id(number_hour_2).state; 
+                id(number_hour_2).publish_state(x + 1);
+                }
+                id(number_hour_2).publish_state(x);   
+                break; 
+              case 4:
+                if ((id(number_hour_2).state * 60  + x ) <= (id(number_hour_1).state * 60 + id(number_minutes_1).state) || \
+                  (id(number_hour_2).state * 60  + x ) >= (id(number_hour_3).state * 60 + id(number_minutes_3).state)) { 
+                  x = id(number_minutes_2).state;  
+                id(number_minutes_2).publish_state(x + 1);
+                }
+                id(number_minutes_2).publish_state(x);    
+                break;  
+              case 5:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_2).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_2).publish_state(x + 1); 
+                }               
+                id(number_temperature_2).publish_state(x);  
+                break;     
+              case 6:
+                if ((x * 60 + id(number_minutes_3).state) <= (id(number_hour_2).state * 60 + id(number_minutes_2).state) || \
+                  (x * 60 + id(number_minutes_3).state) >= (id(number_hour_4).state * 60 + id(number_minutes_4).state)) { 
+                  x = id(number_hour_3).state; 
+                id(number_hour_3).publish_state(x + 1); 
+                }    
+                id(number_hour_3).publish_state(x);   
+                break; 
+              case 7:
+                if ((id(number_hour_3).state * 60  + x ) <= (id(number_hour_2).state * 60 + id(number_minutes_2).state) || \
+                  (id(number_hour_3).state * 60  + x ) >= (id(number_hour_4).state * 60 + id(number_minutes_4).state)) { 
+                  x = id(number_minutes_3).state;  
+                id(number_minutes_3).publish_state(x + 1);
+                }
+                id(number_minutes_3).publish_state(x);   
+                break;  
+              case 8:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_3).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_3).publish_state(x + 1); 
+                }               
+                id(number_temperature_3).publish_state(x); 
+                break;   
+              case 9:
+                if ((x * 60 + id(number_minutes_4).state) <= (id(number_hour_3).state * 60 + id(number_minutes_3).state) || \
+                  (x * 60 + id(number_minutes_4).state) >= (id(number_hour_5).state * 60 + id(number_minutes_5).state)) { 
+                  x = id(number_hour_4).state; 
+                id(number_hour_4).publish_state(x + 1); 
+                }
+                id(number_hour_4).publish_state(x);   
+                break; 
+              case 10:
+                if ((id(number_hour_4).state * 60  + x ) <= (id(number_hour_3).state * 60 + id(number_minutes_3).state) || \
+                  (id(number_hour_4).state * 60  + x ) >= (id(number_hour_5).state * 60 + id(number_minutes_5).state)) { 
+                  x = id(number_minutes_4).state; 
+                id(number_minutes_4).publish_state(x + 1);
+                }    
+                id(number_minutes_4).publish_state(x); 
+                break;  
+              case 11:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_4).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_4).publish_state(x + 1); 
+                }               
+                id(number_temperature_4).publish_state(x);  
+                break;   
+              case 12:
+                if ((x * 60 + id(number_minutes_5).state) <= (id(number_hour_4).state * 60 + id(number_minutes_4).state) || \
+                  (x * 60 + id(number_minutes_5).state) >= (id(number_hour_6).state * 60 + id(number_minutes_6).state)) { 
+                  x = id(number_hour_5).state; 
+                id(number_hour_5).publish_state(x + 1); 
+                }
+                id(number_hour_5).publish_state(x);    
+                break; 
+              case 13:
+                if ((id(number_hour_5).state * 60  + x ) <= (id(number_hour_4).state * 60 + id(number_minutes_4).state) || \
+                  (id(number_hour_5).state * 60  + x ) >= (id(number_hour_6).state * 60 + id(number_minutes_6).state)) { 
+                  x = id(number_minutes_5).state; 
+                id(number_minutes_5).publish_state(x + 1);
+                }
+                id(number_minutes_5).publish_state(x);
+                break;  
+              case 14:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_5).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_5).publish_state(x + 1); 
+                }               
+                id(number_temperature_5).publish_state(x);  
+                break;
+              case 15:
+                if ((x * 60 + id(number_minutes_6).state) <= (id(number_hour_1).state * 60 + id(number_minutes_1).state) || \
+                  (x * 60 + id(number_minutes_6).state) <= (id(number_hour_5).state * 60 + id(number_minutes_5).state)) { 
+                  x = id(number_hour_6).state; 
+                id(number_hour_6).publish_state(x + 1); 
+                }
+                id(number_hour_6).publish_state(x);  
+                break; 
+              case 16:
+                if ((id(number_hour_6).state * 60  + x ) <= (id(number_hour_1).state * 60 + id(number_minutes_1).state) || \
+                  (id(number_hour_6).state * 60  + x ) <= (id(number_hour_5).state * 60 + id(number_minutes_5).state)) { 
+                  x = id(number_minutes_6).state;  
+                id(number_minutes_6).publish_state(x + 1);
+                }
+                id(number_minutes_6).publish_state(x);  
+                break;  
+              case 17:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_6).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_6).publish_state(x + 1); 
+                }               
+                id(number_temperature_6).publish_state(x);   
+                break;  
+              case 18:
+                if ((x * 60 + id(number_minutes_7).state) >= (id(number_hour_8).state * 60 + id(number_minutes_8).state)) { 
+                  x = id(number_hour_7).state; 
+                id(number_hour_7).publish_state(x + 1);
+                }
+                id(number_hour_7).publish_state(x);  
+                break; 
+              case 19:
+                if ((id(number_hour_7).state * 60  + x ) >= (id(number_hour_8).state * 60 + id(number_minutes_8).state)) { 
+                  x = id(number_minutes_7).state;  
+                id(number_minutes_7).publish_state(x + 1);
+                }
+                id(number_minutes_7).publish_state(x); 
+                break;  
+              case 20:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_7).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_7).publish_state(x + 1); 
+                }               
+                id(number_temperature_7).publish_state(x);   
+                break; 
+              case 21:
+                if ((x * 60 + id(number_minutes_8).state) <= (id(number_hour_7).state * 60 + id(number_minutes_7).state)) { 
+                  x = id(number_hour_8).state; 
+                id(number_hour_8).publish_state(x + 1); 
+                }
+                id(number_hour_8).publish_state(x);  
+                break;                           
+              case 22:
+                if ((id(number_hour_8).state * 60  + x ) <= (id(number_hour_7).state * 60 + id(number_minutes_7).state)) { 
+                  x = id(number_minutes_8).state;  
+                id(number_minutes_8).publish_state(x + 1);
+                }
+                id(number_minutes_8).publish_state(x);  
+                break;                            
+              case 23:
+                if (x > id(number_max_temperature).state) {
+                  x = id(number_max_temperature).state; 
+                  id(number_temperature_8).publish_state(x - 1); 
+                }  
+                if (x < id(number_min_temperature).state) {
+                  x = id(number_min_temperature).state; 
+                  id(number_temperature_8).publish_state(x + 1); 
+                }               
+                id(number_temperature_8).publish_state(x);   
+                break;                           
+              default:
+                break;
+            } 
+          }    
+          
+          esphome::template_::TemplateNumber* hours[8] = {
+            id(number_hour_1), id(number_hour_2), id(number_hour_3), id(number_hour_4),
+            id(number_hour_5), id(number_hour_6), id(number_hour_7), id(number_hour_8)
+          };
+          esphome::template_::TemplateNumber* mins[8] = {
+            id(number_minutes_1), id(number_minutes_2), id(number_minutes_3), id(number_minutes_4),
+            id(number_minutes_5), id(number_minutes_6), id(number_minutes_7), id(number_minutes_8)
+          };
+          esphome::template_::TemplateNumber* temps[8] = {
+            id(number_temperature_1), id(number_temperature_2), id(number_temperature_3), id(number_temperature_4),
+            id(number_temperature_5), id(number_temperature_6), id(number_temperature_7), id(number_temperature_8)
+          };
+           
+          for (int i = 0; i < 8; i++) {
+            if (std::isnan(hours[i]->state) || std::isnan(mins[i]->state) || std::isnan(temps[i]->state)) return;
+          }
+          
+          id(checksum_number_1) = 0;  
+          for (int i = 0; i < 8; i++) {
+            id(checksum_number_1) = id(checksum_number_1) + hours[i]->state + mins[i]->state + temps[i]->state;  
+          }  
+          
+          if ((id(checksum_number) != id(checksum_number_1)) && !id(cancel).state) id(cancel).turn_on();
+
+          if (!id(save).state) return;               
+
+          int t_mins[8];
+          for (int i = 0; i < 8; i++) {
+            t_mins[i] = (int)hours[i]->state * 60 + (int)mins[i]->state;
+          }
+          for (int i = 1; i < 6; i++) {
+            if (t_mins[i] < t_mins[i - 1]) {
+              ESP_LOGW("schedule", "Invalid workday chronology at point %d, write blocked", i + 1);
+              return;
+            }
+          }
+          if (t_mins[7] < t_mins[6]) {
+            ESP_LOGW("schedule", "Invalid weekend chronology, write blocked");
+            return;
+          }
+
+          std::vector<uint16_t> payload;
+          payload.reserve(12);
+          for (int i = 0; i < 8; i++) {
+            payload.push_back(((uint16_t)((uint8_t)hours[i]->state) << 8) | (uint8_t)mins[i]->state);
+          }
+          for (int i = 0; i < 4; i++) {
+            uint8_t t1 = (uint8_t)round(temps[i * 2]->state * 2.0f);
+            uint8_t t2 = (uint8_t)round(temps[i * 2 + 1]->state * 2.0f);
+            payload.push_back(((uint16_t)t1 << 8) | t2);
+          }
+          
+          id(sched_lock_until) = millis() + 2000;
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(
+              id(beok_thermostat), 0x000A, 12, payload);
+          id(beok_thermostat)->queue_command(cmd);           
+
+
+  - id: script_delay_reload_config
+    mode: restart
+    then:
+      - delay: 5000ms
+      - script.execute: reload_config
+
+  - id: reload_config
+    then:
+      - lambda: |-
+          id(my_climate).set_visual_min_temperature_override(id(min_temperature).state);
+          id(my_climate).set_visual_max_temperature_override(id(max_temperature).state);
+      - homeassistant.service:
+          service: homeassistant.reload_config_entry
+          data:
+            entity_id: ${reload_config}
+            
+  - id: script_lock_on
+    mode: restart
+    then: 
+      - delay: 60000ms   
+      - switch.turn_on: lock_datapoint 
+      
+
+climate:
+  - platform: template
+    name: ""
+    id: my_climate
+    supports_current_temperature: true
+    supports_action: true
+    supported_modes:
+      - "OFF"
+      - HEAT
+    visual:
+      temperature_step:
+        target_temperature: 0.5
+        current_temperature: 0.5
+    set_target_temperature_action:
+      - lambda: |-
+          if (std::isnan(id(target_temperature).state) || std::abs(id(target_temperature).state - x) > 0.1f) {
+            auto call = id(target_temperature).make_call();
+            call.set_value(x);
+            call.perform();
+          }
+    set_mode_action:
+      - lambda: |-
+          if (x == climate::CLIMATE_MODE_OFF) {
+            id(switch_power).turn_off();
+          } else {
+            id(switch_power).turn_on();
+          }
+ 
+ 
+sensor:
+# --- RAW MODBUS REGISTERS (0x0000 - 0x0007) ---
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_00
+    address: 0x0000
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          uint16_t val = (uint16_t)x;
+          bool heat = ((val >> 4) & 0x01) != 0;
+          if (!id(binary_sensor_heater).has_state() || id(binary_sensor_heater).state != heat) {
+            id(binary_sensor_heater).publish_state(heat);
+          }
+          if (millis() < id(reg00_lock_until)) return;
+          bool pwr = (val & 0x0001) != 0;
+          bool lck = ((val >> 8) & 0x01) != 0;
+          bool changed = false;
+          if (!id(switch_power).has_state() || id(switch_power).state != pwr) {
+            id(switch_power).publish_state(pwr);
+            changed = true;
+          }
+          if (!id(lock_datapoint).has_state() || id(lock_datapoint).state != lck) {
+            id(lock_datapoint).publish_state(lck);
+            changed = true;
+          }
+          // Если питание или замок изменили с экрана и термостат разблокирован — продлеваем таймер
+          if (changed && !lck && pwr) {
+            id(script_lock_on).execute();
+          }
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_01
+    address: 0x0001
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          uint16_t val = (uint16_t)x;
+          float cur_t = ((val >> 8) & 0xFF) / 2.0f;
+          if (std::isnan(id(built_in_temperature).state) || std::abs(id(built_in_temperature).state - cur_t) > 0.01f) {
+            id(built_in_temperature).publish_state(cur_t);
+            id(current_temperature).update();
+          }
+          if (millis() < id(reg01_lock_until)) return;
+          float tgt_t = (val & 0xFF) / 2.0f;
+          if (std::isnan(id(target_temperature).state) || std::abs(id(target_temperature).state - tgt_t) > 0.01f) {
+            id(target_temperature).publish_state(tgt_t);
+            // Целевую температуру покрутили на самом термостате — сбрасываем отсчёт 60 сек
+            if (!id(lock_datapoint).state && id(switch_power).state) {
+              id(script_lock_on).execute();
+            }
+          }
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_02
+    address: 0x0002
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          if (millis() < id(reg02_lock_until)) return;
+          uint16_t val = (uint16_t)x;
+          bool changed = false;
+          auto pub_sel = [&](auto* sel, const std::string& opt) {
+            if (sel->current_option() != opt) {
+              sel->publish_state(opt);
+              changed = true;
+            }
+          };
+
+          if (((val >> 8) & 0x01) == 0) {
+            pub_sel(id(options_mode), "Manual");
+          } else {
+            uint16_t reg00 = std::isnan(id(raw_reg_00).state) ? 0 : (uint16_t)id(raw_reg_00).state;
+            pub_sel(id(options_mode), ((reg00 & 0x0040) != 0) ? "TempProg" : "Program");
+          }
+
+          uint8_t sens = val & 0xFF;
+          if (sens == 0) pub_sel(id(options_control), "built-in");
+          else if (sens == 1) pub_sel(id(options_control), "external");
+          else if (sens == 2) pub_sel(id(options_control), "built-in_external");
+
+          uint8_t week = (val >> 12) & 0x0F;
+          if (week == 1) pub_sel(id(select_week), "5+2");
+          else if (week == 2) pub_sel(id(select_week), "6+1");
+          else if (week == 3) pub_sel(id(select_week), "7 days");
+
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_03
+    address: 0x0003
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          if (millis() < id(reg03_lock_until)) return;
+          uint16_t val = (uint16_t)x;
+          bool changed = false;
+          float f_set = (val >> 8) & 0xFF;
+          float f_diff = val & 0xFF;
+          if (std::isnan(id(floor_temp_set).state) || std::abs(id(floor_temp_set).state - f_set) > 0.01f) {
+            id(floor_temp_set).publish_state(f_set);
+            changed = true;
+          }
+          if (std::isnan(id(floor_temp_ctrl_diff).state) || std::abs(id(floor_temp_ctrl_diff).state - f_diff) > 0.01f) {
+            id(floor_temp_ctrl_diff).publish_state(f_diff);
+            changed = true;
+          }
+         
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }          
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_04
+    address: 0x0004
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          uint16_t val = (uint16_t)x;
+          bool changed = false;
+          float max_t = (val >> 8) & 0xFF;
+          float min_t = val & 0xFF;
+          if (std::isnan(id(max_temperature).state) || std::abs(id(max_temperature).state - max_t) > 0.01f) {
+            id(max_temperature).publish_state(max_t);
+            changed = true;
+          }
+          if (std::isnan(id(min_temperature).state) || std::abs(id(min_temperature).state - min_t) > 0.01f) {
+            id(min_temperature).publish_state(min_t);
+            changed = true;
+          }
+          if (millis() < id(reg04_lock_until)) return;
+          if (std::isnan(id(number_max_temperature).state) || std::abs(id(number_max_temperature).state - max_t) > 0.01f) {
+            id(number_max_temperature).publish_state(max_t);
+            changed = true;
+          }
+          if (std::isnan(id(number_min_temperature).state) || std::abs(id(number_min_temperature).state - min_t) > 0.01f) {
+            id(number_min_temperature).publish_state(min_t);
+            changed = true;
+          }
+          
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }           
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_05
+    address: 0x0005
+    register_type: holding
+    value_type: S_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          if (millis() < id(reg05_lock_until)) return;
+          bool changed = false;          
+          float adj = ((int16_t)x) / 2.0f;
+          if (std::isnan(id(room_temp_adjust).state) || std::abs(id(room_temp_adjust).state - adj) > 0.01f) {
+            id(room_temp_adjust).publish_state(adj);
+            changed = true;
+          }
+          
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }           
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_06
+    address: 0x0006
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          if (millis() < id(reg06_lock_until)) return;
+          uint16_t val = (uint16_t)x;
+          bool changed = false;
+          bool antif = ((val >> 8) & 0x01) != 0;
+          if (id(antifreeze_set).state != antif) id(antifreeze_set).publish_state(antif);
+          uint8_t pow = val & 0xFF;
+          std::string opt = (pow == 1) ? "on state" : "off state";
+          if (id(power_memory).current_option() != opt) {
+            id(power_memory).publish_state(opt);
+            changed = true;
+          }
+          
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }           
+
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_07
+    address: 0x0007
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          uint16_t val = (uint16_t)x;
+          float ext_t = (val & 0xFF) / 2.0f;
+          if (std::isnan(id(external_temperature).state) || std::abs(id(external_temperature).state - ext_t) > 0.01f) {
+            id(external_temperature).publish_state(ext_t);
+            id(current_temperature).update();
+          }
+          
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_reg_16
+    address: 0x0016
+    register_type: holding
+    value_type: U_WORD
+    internal: true
+    on_value:
+      - lambda: |-
+          uint16_t val = (uint16_t)x;
+          bool changed = false;          
+          float hyst = (val & 0xFF) / 2.0f;
+          if (std::isnan(id(working_hysteresis).state) || std::abs(id(working_hysteresis).state - hyst) > 0.01f) {
+            id(working_hysteresis).publish_state(hyst);
+            changed = true;
+          } 
+          
+          // Если режим, датчик или неделю сменили с кнопок термостата — продлеваем таймер
+          if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+            id(script_lock_on).execute();
+          }            
+
+# --- TEMPLATE-BASED TEMPERATURE SENSORS ---
+  - platform: template
+    id: built_in_temperature
+    name: "Built-in Temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - delta: 0.1
+
+  - platform: template
+    id: external_temperature
+    name: "External Temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never
+    filters:
+      - delta: 0.1
+      
+  - platform: template
+    id: current_temperature
+    unit_of_measurement: "°C"
+    device_class: temperature
+    accuracy_decimals: 1
+    update_interval: never
+    lambda: |-
+      if (id(options_control).current_option() == "external") {
+        float ext = id(external_temperature).state;
+        if (!std::isnan(ext) && ext > 0.0f) return ext;
+        return {};
+      }
+      float base = id(built_in_temperature).state;
+      if (std::isnan(base)) return {};
+      return base;
+    on_value:
+      - lambda: |-
+          if (std::isnan(x)) return;
+          if (std::isnan(id(my_climate).current_temperature) || std::abs(id(my_climate).current_temperature - x) > 0.05f) {
+            id(my_climate).current_temperature = x;
+            id(my_climate).publish_state();
+          }
+
+
+  - platform: template
+    id: max_temperature
+    internal: true
+    update_interval: never
+    filters:
+      - delta: 0.5
+    on_value:
+      - script.execute: script_delay_reload_config
+
+  - platform: template
+    id: min_temperature
+    internal: true
+    update_interval: never
+    filters:
+      - delta: 0.5
+    on_value:
+      - script.execute: script_delay_reload_config
+      
+  - platform: template
+    id: working_hysteresis
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    update_interval: never   
+    
+  - platform: template
+    id: sending_number
+    update_interval: never     
+    
+  - platform: template
+    id: sending_number_x
+    update_interval: never  
+
+
+binary_sensor:
+  - platform: template
+    id: binary_sensor_heater
+    on_state:
+      - lambda: |-
+          id(my_climate).action = x ? climate::CLIMATE_ACTION_HEATING : climate::CLIMATE_ACTION_IDLE;
+          id(my_climate).publish_state();   
+      - homeassistant.service:
+          service: esphome.${esphome_service}_heater_idle
+          data_template:
+            my_heater_idle: !lambda "return x ? \"true\" : \"false\";"    
+
+  - platform: template
+    id: thermostat_connected_heatet
+    lambda: |-
+      // 1. ROCK-SOLID PROTECTION: against NaN at startup (including binary sensor)
+      if (std::isnan(id(my_climate).target_temperature)) return {};
+      if (std::isnan(id(my_climate).current_temperature)) return {};
+      if (std::isnan(id(working_hysteresis).state)) return {};
+      if (std::isnan(id(binary_sensor_heater).state)) return {};
+      if (std::isnan(id(switch_power).state) || !id(switch_power).state) return {};
+
+
+      // Get clean temperature values
+      float target = id(my_climate).target_temperature;
+      float current = id(my_climate).current_temperature;
+      
+      // Check hysteresis step
+      if (id(working_hysteresis).state == 0.5f) {
+        target = target + 0.1f;
+      }
+
+      // 2. ACTIVATION LOGIC (Pulse generator sleep conditions):
+      // Use validated id(binary_sensor_heater).state
+      if (id(binary_sensor_heater).state || (current >= target)) {
+        return false; 
+      }
+
+      // 3. TIMER OPERATION (Use global uint32_t to prevent overflow/hang after ~49 days)
+      uint32_t current_time = millis();
+
+      if (current_time - id(last_heartbeat_time) >= 1000) {
+        id(last_heartbeat_time) = current_time;
+
+        // Toggle binary sensor state (generate heartbeat pulse)
+        return !id(thermostat_connected_heatet).state;
+      }
+      
+      // Explicitly hold the current state
+      return id(thermostat_connected_heatet).state; 
+    on_state:              
+      then:  
+        - homeassistant.service:
+            service: esphome.${esphome_service}_connected 
+            data_template:
+              my_connected: !lambda "return x ? \"true\" : \"false\";"   
+
+  - platform: template
+    id: changes_points
+   
+
+switch:
+# Thermostat power supply (least significant bit 0x0000: 0x0001)
+  - platform: template
+    name: "ON-OFF"
+    id: switch_power
+    icon: mdi:power
+    turn_on_action:
+      - lambda: |-
+          if (std::isnan(id(raw_reg_00).state)) return;
+          id(reg00_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_00).state) | 0x0001;
+          id(raw_reg_00).publish_state(next);
+          id(switch_power).publish_state(true);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0000, next);
+          id(beok_thermostat)->queue_command(cmd);
+    turn_off_action:
+      - lambda: |-
+          if (std::isnan(id(raw_reg_00).state)) return;
+          id(reg00_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_00).state) & ~0x0001;
+          id(raw_reg_00).publish_state(next);
+          id(switch_power).publish_state(false);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0000, next);
+          id(beok_thermostat)->queue_command(cmd);
+    on_turn_off:
+      - lambda: |-
+          id(my_climate).mode = climate::CLIMATE_MODE_OFF;
+          id(my_climate).action = climate::CLIMATE_ACTION_OFF;
+          id(my_climate).publish_state();
+      - script.execute: script_switch_off          
+    on_turn_on:
+      - lambda: |-
+          id(my_climate).mode = climate::CLIMATE_MODE_HEAT;
+          id(my_climate).action = id(binary_sensor_heater).state
+              ? climate::CLIMATE_ACTION_HEATING
+              : climate::CLIMATE_ACTION_IDLE;
+          id(my_climate).publish_state();
+      - script.execute: script_switch_off            
+
+
+# Keyboard lock (bit 8 of register 0x0000: 0x0100)
+  - platform: template
+    name: "Lock"
+    id: lock_datapoint
+    icon: mdi:lock
+    turn_on_action:
+      - lambda: |-
+          if (std::isnan(id(raw_reg_00).state)) return;
+          id(reg00_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_00).state) | 0x0100;
+          id(raw_reg_00).publish_state(next);
+          id(lock_datapoint).publish_state(true);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0000, next);
+          id(beok_thermostat)->queue_command(cmd);
+    turn_off_action:
+      - lambda: |-
+          if (!id(switch_power).state) {
+            id(lock_datapoint).publish_state(id(lock_datapoint).state);
+            return;
+          }   
+          
+          if (std::isnan(id(raw_reg_00).state)) return;
+          id(reg00_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_00).state) & ~0x0100;
+          id(raw_reg_00).publish_state(next);
+          id(lock_datapoint).publish_state(false);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0000, next);
+          id(beok_thermostat)->queue_command(cmd);
+    on_turn_on:  
+      - script.execute: script_switch_off  
+    on_turn_off: 
+      - script.execute: script_lock_on               
+
+# Freeze protection FRE (bit 8 of register 0x0006: 0x0100)
+  - platform: template
+    name: "Antifreeze set"
+    id: antifreeze_set
+    icon: mdi:snowflake
+    turn_on_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            id(antifreeze_set).publish_state(id(antifreeze_set).state);
+            return;
+          }
+      
+          if (std::isnan(id(raw_reg_06).state)) return;
+          id(reg06_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_06).state) | 0x0100;
+          id(raw_reg_06).publish_state(next);
+          id(antifreeze_set).publish_state(true);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0006, next);
+          id(beok_thermostat)->queue_command(cmd);
+    turn_off_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            id(antifreeze_set).publish_state(id(antifreeze_set).state);
+            return;
+          }
+          
+          if (std::isnan(id(raw_reg_06).state)) return;
+          id(reg06_lock_until) = millis() + 1500;
+          uint16_t next = ((uint16_t)id(raw_reg_06).state) & ~0x0100;
+          id(raw_reg_06).publish_state(next);
+          id(antifreeze_set).publish_state(false);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0006, next);
+          id(beok_thermostat)->queue_command(cmd);
+    on_turn_on:  
+      - script.execute: script_switch_off 
+    on_turn_off: 
+      - script.execute: script_lock_on           
+          
+  - platform: template        
+    name: "Setting " 
+    id: setting
+    icon: mdi:cog-sync 
+    optimistic: true 
+    restore_mode: ALWAYS_OFF
+    on_turn_on:  
+      - script.execute: script_switch_off    
+    on_turn_off:  
+      - script.execute: script_switch_off     
+      
+  - platform: template      
+    name: "Setting Points" 
+    id: setting_points 
+    icon: mdi:timer-cog  
+    optimistic: true 
+    restore_mode: ALWAYS_OFF
+    on_turn_on:  
+      - script.execute: script_switch_off    
+    on_turn_off:  
+      - script.execute: script_switch_off  
+        
+  - platform: template
+    name: "Save"
+    id: save
+    icon: mdi:tray-arrow-up
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: script_switch_off
+    
+  - platform: template        
+    name: "Cancel"
+    id: cancel
+    icon: mdi:tray-remove 
+    optimistic: true 
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: script_switch_off    
+    on_turn_off:
+      - binary_sensor.template.publish:
+          id: changes_points
+          state: ON      
+
+select:
+# Operating mode (bit 8 of register 0x0002: Manual / Program / TempProg)
+  - platform: template
+    name: "Mode"
+    id: options_mode
+    icon: mdi:cog-refresh
+    options:
+      - "Manual"
+      - "Program"
+      - "TempProg"
+    set_action:
+      - lambda: |-
+          if (id(lock_datapoint).state || !id(switch_power).state) {
+            id(options_mode).publish_state(id(options_mode).current_option()); 
+            return;
+          }      
+      
+          if (std::isnan(id(raw_reg_02).state)) return;
+
+          std::string prev = id(options_mode).current_option();
+          std::string target = x;
+
+          // Smart cycle for a standard select.select_next in Lovelace:
+          // 1) From "Program", when "next" is pressed (resulting in "TempProg") -> switch to "Manual"
+          // 2) From "TempProg", when "next" is pressed (resulting in "Manual") -> return to "Program"
+          if (prev == "Program" && x == "TempProg") {
+            target = "Manual";
+          } else if (prev == "TempProg" && x == "Manual") {
+            target = "Program";
+          } else if (x == "TempProg") {
+            return; // Prevention of direct selection of TempProg from the drop-down list
+          }
+
+          id(reg02_lock_until) = millis() + 2000;
+          uint16_t cleared = ((uint16_t)id(raw_reg_02).state) & ~0x0100;
+          uint16_t bit = (target == "Program") ? 1 : 0;
+          uint16_t next = cleared | (bit << 8);
+          id(raw_reg_02).publish_state(next);
+          id(options_mode).publish_state(target);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0002, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+          
+
+# Sensor selection (low byte 0x0002: built-in / external / built-in_external)
+  - platform: template
+    name: "Options Control"
+    id: options_control
+    icon: mdi:source-branch
+    options:
+      - "built-in"
+      - "external"
+      - "built-in_external"
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            id(options_control).publish_state(id(options_control).current_option()); 
+            return;
+          }      
+      
+          if (std::isnan(id(raw_reg_02).state)) return;
+          id(reg02_lock_until) = millis() + 1500;
+          uint16_t cleared = ((uint16_t)id(raw_reg_02).state) & ~0x00FF;
+          uint16_t sensor = 0;
+          if (x == "external") sensor = 1;
+          else if (x == "built-in_external") sensor = 2;
+          uint16_t next = cleared | sensor;
+          id(raw_reg_02).publish_state(next);
+          id(options_control).publish_state(x);
+          id(current_temperature).update(); // <-- Instantly recalculate the temperature for climate!
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0002, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+
+# Weekly mode (high nibble of 0x0002: 5+2 / 6+1 / 7 days)
+  - platform: template
+    name: "Select Week"
+    id: select_week
+    icon: mdi:calendar-month
+    options:
+      - "5+2"
+      - "6+1"
+      - "7 days"
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            id(select_week).publish_state(id(select_week).current_option()); 
+            return;
+          }      
+      
+          if (std::isnan(id(raw_reg_02).state)) return;
+          id(reg02_lock_until) = millis() + 2000;
+          uint16_t cleared = ((uint16_t)id(raw_reg_02).state) & ~0xF000;
+          uint16_t week = 1;
+          if (x == "6+1") week = 2;
+          else if (x == "7 days") week = 3;
+          uint16_t next = cleared | (week << 12);
+          id(raw_reg_02).publish_state(next);
+          id(select_week).publish_state(x);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0002, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+
+# PON (Power-On) state memory (least significant byte at 0x0006: off state / on state)
+  - platform: template
+    name: "Power memory"
+    id: power_memory
+    icon: mdi:restart-alert
+    options:
+      - "off state"
+      - "on state"
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            id(power_memory).publish_state(id(power_memory).current_option()); 
+            return;
+          }  
+          
+          if (std::isnan(id(raw_reg_06).state)) return;
+          id(reg06_lock_until) = millis() + 1500;
+          uint16_t cleared = ((uint16_t)id(raw_reg_06).state) & ~0x00FF;
+          uint16_t pow_byte = (x == "on state") ? 1 : 0;
+          uint16_t next = cleared | pow_byte;
+          id(raw_reg_06).publish_state(next);
+          id(power_memory).publish_state(x);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0006, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();          
+
+
+number:
+# Target temperature (low byte 0x0001, step 0.5 °C)
+  - platform: template
+    id: target_temperature
+    icon: mdi:thermometer
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 99
+    step: 0.5
+    set_action:
+      - lambda: |-
+          if (id(lock_datapoint).state) {
+            if (!std::isnan(id(target_temperature).state)) {
+              id(target_temperature).publish_state(id(target_temperature).state);
+            }
+            return;
+          }      
+      
+          if (std::isnan(id(raw_reg_01).state)) return;
+          id(reg01_lock_until) = millis() + 1500;
+          uint16_t current = (uint16_t)id(raw_reg_01).state;
+          uint8_t cur_temp_byte = (current >> 8) & 0xFF;
+          uint8_t target_byte = (uint8_t)round(x * 2.0f);
+          uint16_t next = ((uint16_t)cur_temp_byte << 8) | target_byte;
+          id(raw_reg_01).publish_state(next);
+          id(target_temperature).publish_state(x);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0001, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+    on_value:
+      - if:
+          condition:
+            lambda: |-
+              return !std::isnan(x) &&
+                     (std::isnan(id(my_climate).target_temperature) ||
+                      std::abs(id(my_climate).target_temperature - x) > 0.1f);
+          then:
+            - climate.control:
+                id: my_climate
+                target_temperature: !lambda 'return x;'
+
+# Floor overheating protection — Floor temp set (high byte 0x0003, step 1 °C)
+  - platform: template
+    name: "Floor temp set"
+    id: floor_temp_set
+    icon: mdi:thermometer-chevron-up
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            if (!std::isnan(id(floor_temp_set).state)) id(floor_temp_set).publish_state(id(floor_temp_set).state);
+            return;
+          }
+      
+          if (std::isnan(id(raw_reg_03).state)) return;
+          id(reg03_lock_until) = millis() + 1500;
+          uint8_t diff_byte = ((uint16_t)id(raw_reg_03).state) & 0xFF;
+          uint8_t max_floor = (uint8_t)round(x);
+          uint16_t next = ((uint16_t)max_floor << 8) | diff_byte;
+          id(raw_reg_03).publish_state(next);
+          id(floor_temp_set).publish_state(max_floor);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0003, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();          
+
+# Floor protection hysteresis — Floor temp ctrl diff (least significant byte 0x0003, 1–9 °C)
+  - platform: template
+    name: "Floor temp ctrl diff"
+    id: floor_temp_ctrl_diff
+    icon: mdi:thermometer
+    unit_of_measurement: "°C"
+    min_value: 1
+    max_value: 9
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            if (!std::isnan(id(floor_temp_ctrl_diff).state)) id(floor_temp_ctrl_diff).publish_state(id(floor_temp_ctrl_diff).state);
+            return;
+          }
+          
+          if (std::isnan(id(raw_reg_03).state)) return;
+          id(reg03_lock_until) = millis() + 1500;
+          uint8_t max_floor = (((uint16_t)id(raw_reg_03).state) >> 8) & 0xFF;
+          uint8_t diff_byte = (uint8_t)round(x);
+          uint16_t next = ((uint16_t)max_floor << 8) | diff_byte;
+          id(raw_reg_03).publish_state(next);
+          id(floor_temp_ctrl_diff).publish_state(diff_byte);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0003, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+
+# Upper setpoint limit — Room temp set max (high byte 0x0004, step 1 °C)
+  - platform: template
+    name: "Room temp set max"
+    id: number_max_temperature
+    icon: mdi:thermometer-high
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            if (!std::isnan(id(number_max_temperature).state)) id(number_max_temperature).publish_state(id(number_max_temperature).state);
+            return;
+          }      
+      
+          if (std::isnan(id(raw_reg_04).state)) return;
+          id(reg04_lock_until) = millis() + 1500;
+          uint8_t min_val = ((uint16_t)id(raw_reg_04).state) & 0xFF;
+          uint8_t max_val = (uint8_t)round(x);
+          if (max_val <= min_val) max_val = min_val + 1;
+          uint16_t next = ((uint16_t)max_val << 8) | min_val;
+          id(raw_reg_04).publish_state(next);
+          id(number_max_temperature).publish_state(max_val);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0004, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+
+# Lower setpoint limit — Room temp set min (least significant byte 0x0004, step 1 °C)
+  - platform: template
+    name: "Room temp set min"
+    id: number_min_temperature
+    icon: mdi:thermometer-low
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            if (!std::isnan(id(number_min_temperature).state)) id(number_min_temperature).publish_state(id(number_min_temperature).state);
+            return;
+          }       
+      
+          if (std::isnan(id(raw_reg_04).state)) return;
+          id(reg04_lock_until) = millis() + 1500;
+          uint8_t max_val = (((uint16_t)id(raw_reg_04).state) >> 8) & 0xFF;
+          uint8_t min_val = (uint8_t)round(x);
+          if (min_val >= max_val) min_val = (max_val > 5) ? (max_val - 1) : 5;
+          uint16_t next = ((uint16_t)max_val << 8) | min_val;
+          id(raw_reg_04).publish_state(next);
+          id(number_min_temperature).publish_state(min_val);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0004, next);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+          
+# Sensor calibration — Room temp adjust (signed 0x0005, step 0.5 °C)
+  - platform: template
+    name: "Room temp adjust"
+    id: room_temp_adjust
+    icon: mdi:thermometer-lines
+    unit_of_measurement: "°C"
+    min_value: -9.5
+    max_value: 9.5
+    step: 0.5
+    mode: box
+    set_action:
+      - lambda: |-
+          if (!id(setting).state) {
+            if (!std::isnan(id(room_temp_adjust).state)) id(room_temp_adjust).publish_state(id(room_temp_adjust).state);
+            return;
+          } 
+          
+          id(reg05_lock_until) = millis() + 1500;
+          int16_t raw = (int16_t)round(x * 2.0f);
+          id(raw_reg_05).publish_state(raw);
+          id(room_temp_adjust).publish_state(raw / 2.0f);
+          auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_single_command(
+              id(beok_thermostat), 0x0005, (uint16_t)raw);
+          id(beok_thermostat)->queue_command(cmd);
+          id(script_lock_on).execute();
+          
+  # --- DOT 1 (Weekdays 1) ---
+  - platform: template
+    name: "Point Hour 1"
+    id: number_hour_1
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 0            
+            - script.execute: script_number 
+
+  - platform: template
+    name: "Point Minutes 1"
+    id: number_minutes_1
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 1          
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Temp 1"
+    id: number_temperature_1
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:    
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 2            
+            - script.execute: script_number 
+      
+  # --- DOT 2 (Weekdays 2) ---
+  - platform: template
+    name: "Point Hour 2"
+    id: number_hour_2
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 3            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 2"
+    id: number_minutes_2
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 4            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Temp 2"
+    id: number_temperature_2
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 5           
+            - script.execute: script_number
+      
+  # --- DOT 3 (Weekdays 3) ---
+  - platform: template
+    name: "Point Hour 3"
+    id: number_hour_3
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 6          
+            - script.execute: script_number 
+
+  - platform: template
+    name: "Point Minutes 3"
+    id: number_minutes_3
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 7            
+            - script.execute: script_number 
+
+  - platform: template
+    name: "Point Temp 3"
+    id: number_temperature_3
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 8           
+            - script.execute: script_number 
+      
+  # --- DOT 4 (Weekdays 4) ---
+  - platform: template
+    name: "Point Hour 4"
+    id: number_hour_4
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 9            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 4"
+    id: number_minutes_4
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 10            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Temp 4"
+    id: number_temperature_4
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 11           
+            - script.execute: script_number  
+      
+  # --- DOT 5 (Weekdays 5) ---
+  - platform: template
+    name: "Point Hour 5"
+    id: number_hour_5
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 12            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 5"
+    id: number_minutes_5
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 13           
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Temp 5"
+    id: number_temperature_5
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 14            
+            - script.execute: script_number       
+ 
+  # --- DOT 6 (Weekdays 6) ---
+  - platform: template
+    name: "Point Hour 6"
+    id: number_hour_6
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 15           
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 6"
+    id: number_minutes_6
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-one
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 16           
+            - script.execute: script_number 
+
+  - platform: template
+    name: "Point Temp 6"
+    id: number_temperature_6
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 17            
+            - script.execute: script_number     
+
+  # --- DOT 7 (Weekend 1) ---
+  - platform: template
+    name: "Point Hour 7"
+    id: number_hour_7
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-eight
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 18           
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 7"
+    id: number_minutes_7
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-eight
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 19            
+            - script.execute: script_number 
+
+  - platform: template
+    name: "Point Temp 7"
+    id: number_temperature_7
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 20            
+            - script.execute: script_number 
+
+  # --- DOT 8 (Weekend 2) ---
+  - platform: template
+    name: "Point Hour 8"
+    id: number_hour_8
+    unit_of_measurement: "h"
+    icon: mdi:clock-time-eight
+    min_value: 0
+    max_value: 23
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 21            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Minutes 8"
+    id: number_minutes_8
+    unit_of_measurement: "m"
+    icon: mdi:clock-time-eight
+    min_value: 0
+    max_value: 59
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 22            
+            - script.execute: script_number
+
+  - platform: template
+    name: "Point Temp 8"
+    id: number_temperature_8
+    unit_of_measurement: "°C"
+    icon: mdi:thermometer-auto
+    min_value: 5
+    max_value: 99
+    step: 1
+    mode: box
+    set_action:
+      - if:
+          condition:
+            and:
+              - switch.is_off: lock_datapoint
+              - switch.is_on: setting
+              - switch.is_on: setting_points
+          then:
+            - sensor.template.publish:
+                id: sending_number_x
+                state: !lambda 'return x;'            
+            - sensor.template.publish:
+                id: sending_number
+                state: 23           
+            - script.execute: script_number 
+
+
+text_sensor:
+# Batch read of schedule 0x000A – 0x0015 (12 registers = 24 bytes)
+  - platform: modbus_controller
+    modbus_controller_id: beok_thermostat
+    id: raw_schedule_block
+    internal: true
+    register_type: holding
+    address: 0x000A
+    response_size: 24
+    raw_encode: HEXBYTES
+    reuse_previous_range: false
+    lambda: |-
+      if (data.size() < 24) return {};
+
+      id(update_wifi_icon).execute();
+      
+      if ((id(setting_points).state && !id(save).state && !id(changes_points).state) || (millis() < id(sched_lock_until))) return std::string("blocked");
+
+      auto reg = [&](size_t idx) -> uint16_t {
+        return (uint16_t(data[idx * 2]) << 8) | data[idx * 2 + 1];
+      };
+
+      bool changed = false;
+      auto pub_num = [&](esphome::template_::TemplateNumber* num, float val) {
+        if (std::isnan(num->state) || std::abs(num->state - val) > 0.01f) {
+          num->publish_state(val);
+          changed = true;
+          id(checksum_number) = id(checksum_number) + val;
+        }
+      };
+
+
+      esphome::template_::TemplateNumber* hours[8] = {
+        id(number_hour_1), id(number_hour_2), id(number_hour_3), id(number_hour_4),
+        id(number_hour_5), id(number_hour_6), id(number_hour_7), id(number_hour_8)
+      };
+      esphome::template_::TemplateNumber* mins[8] = {
+        id(number_minutes_1), id(number_minutes_2), id(number_minutes_3), id(number_minutes_4),
+        id(number_minutes_5), id(number_minutes_6), id(number_minutes_7), id(number_minutes_8)
+      };
+      for (int i = 0; i < 8; i++) {
+        uint16_t t = reg(i);
+        pub_num(hours[i], (t >> 8) & 0xFF);
+        pub_num(mins[i], t & 0xFF);
+      }
+
+      esphome::template_::TemplateNumber* temps[8] = {
+        id(number_temperature_1), id(number_temperature_2), id(number_temperature_3), id(number_temperature_4),
+        id(number_temperature_5), id(number_temperature_6), id(number_temperature_7), id(number_temperature_8)
+      };
+      for (int i = 0; i < 4; i++) {
+        uint16_t pair = reg(8 + i);
+        pub_num(temps[i * 2], ((pair >> 8) & 0xFF) / 2.0f);
+        pub_num(temps[i * 2 + 1], (pair & 0xFF) / 2.0f);
+      }
+          
+      if (changed && !id(lock_datapoint).state && id(switch_power).state) {
+        id(script_lock_on).execute();
+      }
+      
+      if (id(changes_points).state) id(changes_points).publish_state(false);
+      if (id(cancel).state) id(cancel).turn_off(); 
+      if (id(save).state) id(save).turn_off();
+      return std::string("ok");
