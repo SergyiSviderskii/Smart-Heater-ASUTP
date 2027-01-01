@@ -88,12 +88,12 @@ cards:
                   show_state: true
                   icon_height: 20px
             - type: thermostat
-              entity: climate.dom_thermostat
+              entity: climate.dom_termostat
               features:
                 - type: climate-hvac-modes
                   hvac_modes:
                     - heat
-              name: Термостат
+              name: '' 
   - type: horizontal-stack
     cards:
       - type: conditional
