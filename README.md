@@ -77,7 +77,7 @@ The project follows a clean, modular structure matching your deployment files:
     *   `switch-heater-four-tuya-wr3-4x.yaml` — 4-channel power switching block configured for Tuya WR3 chips.
     *   `switch-heater-two.yaml` — 2-channel power switching block configured for Sonoff Dual R2.
     *   `monitor-heater.yaml` — Integration module for continuous power monitoring (Sonoff Pow lines).
-*   `./` Root (UI Dashboards) — Pre-configured front-end interface cards (`Lovelace UI`) for managing climate and manual relay overrules (`lovelace_thermostat.yaml`, `lovelace_switch.yaml`,'lovelace_monitor_heater.yaml').
+*   `./` Root (UI Dashboards) — Pre-configured front-end interface cards (`Lovelace UI`) for managing climate and manual relay overrules (`lovelace_thermostat_....yaml`, `lovelace_switch.yaml`,'lovelace_monitor_heater.yaml').
 *   `./` Root (Schematics) — Complete electrical engineering blueprints of the automation control board (`wiring-diagrams.drawio` and `wiring-diagrams.html` for interactive browser viewing).
 
 ---
