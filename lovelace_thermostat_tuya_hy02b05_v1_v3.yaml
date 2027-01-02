@@ -115,7 +115,7 @@ cards:
                 - type: climate-hvac-modes
                   hvac_modes:
                     - heat
-              name: Термостат
+              name: ''
             - type: conditional
               conditions:
                 - entity: select.dom_thermostat_mode
