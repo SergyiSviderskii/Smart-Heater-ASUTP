@@ -19,7 +19,7 @@ The wiring topology prevents short circuits during dynamic series/parallel shift
 
 The entirely stationary control grid consists of heavy-duty relay commutator modules, local thermostats, and tracking independent loops.
 - **Commutator (4CH Block):** Sonoff 4CH Pro R3 or Tuya WR3 boards with NT90TPNCE220CB (30/40A) relays in a COM-NO-NC cascade array for topology switching.
-- **Climate Controller:** Tuya v1 Thermostats linked directly via custom low-level `tuya_uart` ESPHome components.
+- **Climate Controller:** Tuya (v1/v3) & Beok Modbus DV313 Thermostats linked directly via custom tuya_uart / native modbus_controller ESPHome components.
 - **Monitoring & Safety Loops:** Sonoff Dual R2 / Pow2 units running independent current sensing loops for continuous logging.
 ---
 
@@ -186,7 +186,7 @@ packages:
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
 # To get rid of it completely, you need to comment it out in the code itself.
 substitutions:
-  hostname: "thermostat-hy02b05-v3"       # device name 
+  hostname: "thermostat-beok-modbus-dv313"# device name 
   password_ota: ""                        # set the device profile via an over-the-air (OTA) firmware update  
   installation_area: "dom - ..."          # location zone 
   reload_config: "climate.dom_thermostat" # Name of an object in Home Assistant
